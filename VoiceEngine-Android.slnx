@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/VoiceEngine.Core/VoiceEngine.Core.csproj" />
+  <Project Path="adapters/Android/VoiceEngine.Android.csproj" />
+  <Project Path="apps/VoiceEngine.BasicChat/VoiceEngine.BasicChat.csproj" />
+  <Project Path="apps/VoiceEngine.Chat/VoiceEngine.Chat.csproj" />
+</Solution>

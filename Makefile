@@ -1,7 +1,7 @@
 include mk/dotnet.mk
 CORE := src/VoiceEngine.Core/VoiceEngine.Core.csproj
 STEREO := adapters/StereoKit/VoiceEngine.StereoKit.csproj
-TESTS := AecSmoke AudioParity UChatSmoke VoiceSmoke
+TESTS := AecSmoke AudioParity UChatSmoke VoiceSmoke TesterSmoke
 .PHONY: build test test-aec test-audio-parity stereokit pack audit clean help
 build: sdk-check
 	"$(DOTNET)" build "$(CORE)" -c "$(CONFIGURATION)"
@@ -32,3 +32,5 @@ unity-check:
 	python3 tools/unity_package.py check
 verify-dist: sdk-check
 	python3 tools/verify_distribution.py
+
+include mk/tester.mk

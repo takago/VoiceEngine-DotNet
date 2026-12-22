@@ -19,6 +19,16 @@ public sealed class UChatAudioProcessor
     long missingReferenceSamples,referenceHistorySamples;
     long captureNext=>captureClock.Next;
     public AudioDiagnostic? Diagnostic {get;set;} // configure before device start; offline sessions only
+    public AudioMonitor? Monitor {get;set;} // set before audio starts; no GUI dependency
+    AudioLiveTuning? pendingTuning;
+    int replayLookahead=-1;
+    public void RequestLiveTuning(AudioLiveTuning tuning)=>Interlocked.Exchange(ref pendingTuning,tuning??throw new ArgumentNullException(nameof(tuning)));
+    internal void RequestReplayLookahead(int ms){if(!AudioProcessingDefaults.ValidLookahead(ms))throw new ArgumentOutOfRangeException(nameof(ms));replayLookahead=ms;}
+    void ApplyPendingTuning(){
+        var tuning=Interlocked.Exchange(ref pendingTuning,null);
+        if(tuning!=null&&filter!=null){filter.NearEndVadSensitivity=tuning.VadSensitivity;filter.NearEndVadEnabled=tuning.VadEnabled;filter.HoldAdaptationOnDoubleTalk=tuning.HoldOnDoubleTalk;EventLogging=tuning.LogEvents;}
+        if(replayLookahead>=0&&pipeline!=null){pipeline.SetLookahead(replayLookahead);replayLookahead=-1;}
+    }
     public string TimingSummary=>$"Timing: {render?.Summary}, capture reanchors {captureClock.Reanchors} | max capture jump {captureClock.MaxJumpMs:F1} ms | reference missing {missingReferenceSamples}/{referenceHistorySamples} samples (includes no playback)";
     double frameMs,meanFrameMs,peakFrameMs;
     volatile AudioProfileLoader? appliedProfile;
@@ -38,7 +48,7 @@ public sealed class UChatAudioProcessor
     public long RecoveredOnsetFrames=>pipeline?.RecoveredFrames??0;
     public bool TraceEnabled=>trace!=null;
     internal long? NextCaptureTimestamp=>captureNext==long.MinValue?null:captureNext;
-    internal void NoteTransport(string name,long? start,int samples)=>trace?.Note(name,NowSamples,start,samples);
+    internal void NoteTransport(string name,long? start,int samples){trace?.Note(name,NowSamples,start,samples);Monitor?.Transport(name);}
     public bool LastSendAllowed=>pipeline?.SendAllowed??true;
     public bool LastSendProtected=>pipeline?.SendProtected??false;
     public bool LastSendConfirmed=>pipeline?.SendConfirmed??false;
@@ -117,24 +127,29 @@ public sealed class UChatAudioProcessor
         if(captureNext==long.MinValue)throw new InvalidOperationException("BeginCapture must precede PCM");
         for(int offset=0;offset<pcm.Length;offset+=Frame*2){
             long begin=Stopwatch.GetTimestamp();
+            ApplyPendingTuning();
             if(Interlocked.Exchange(ref resetCaptureRequested,0)!=0){pipeline!.ResetTransient();trace?.Note("capture_reset",captureNext);}
             missingReferenceSamples+=render!.Read(captureNext,history!,out int absent);
             referenceHistorySamples+=history!.Length;
             for(int i=0;i<Frame;i++){int k=offset+i*2;microphone![i]=unchecked((short)(pcm[k]|pcm[k+1]<<8))/32768f;}
             if(Diagnostic is { } diagnostic){
-                diagnostic.Observe(microphone!,history,absent,captureNext);captureClock.Advance(Frame);continue;
+                diagnostic.Observe(microphone!,history,absent,captureNext);
+                if(Monitor is { } diagnosticMonitor){Array.Clear(aecOutput!,0,Frame);Array.Clear(output!,0,Frame);diagnosticMonitor.Publish(microphone!,history,aecOutput!,output!,new AudioMonitorState(captureNext,default,diagnostic.NeedsRender,false,false,false,false,false,false,true,0,0,0,1,0,0,absent,0));}
+                captureClock.Advance(Frame);continue;
             }
             bool verified=ProfileVerified;
             filter.Process(history,microphone!,output!,false,verified);
             var d=filter.Diagnostics;
             double aecPower=0;for(int i=0;i<Frame;i++)aecPower+=output![i]*output[i];LastAecOutputPower=aecPower/Frame;
             var recording=trace;
-            if(recording!=null)Array.Copy(output!,aecOutput!,Frame);
+            var monitor=Monitor;
+            if(recording!=null||monitor!=null)Array.Copy(output!,aecOutput!,Frame);
             pipeline!.Process(microphone!,output!,playbackActive,verified,appliedProfile?.InputGain??1,appliedProfile?.NoisePower??0,appliedProfile?.VoicePower??0);
             recording?.Add(microphone!,history,history.Length-Frame,aecOutput!,output!,captureNext,playbackActive,d,filter.LastCorrelation,filter.LastVadConfidence,pipeline.SendProtected,pipeline.SendAllowed,pipeline.AppliedInputGain,absent);
             for(int i=0;i<Frame;i++){float v=output![i];int value=(int)Math.Round(Math.Max(-1,Math.Min(32767f/32768,v))*32768);int k=offset+i*2;pcm[k]=(byte)(value&255);pcm[k+1]=(byte)((value>>8)&255);}
             captureClock.Advance(Frame);
             frameMs=(Stopwatch.GetTimestamp()-begin)*1000.0/Stopwatch.Frequency;
+            monitor?.Publish(microphone!,history,aecOutput!,output!,new AudioMonitorState(captureNext-Frame,d,playbackActive,filter.LastVadCandidate,filter.LastEchoDominant,pipeline.SendProtected,pipeline.SendAllowed,pipeline.SendConfirmed,verified,false,filter.LastVadConfidence,filter.LastCorrelation,filter.LastCoherence,pipeline.AppliedInputGain,filter.NearEndVadSensitivity,frameMs,absent,CaptureLookaheadMs));
             meanFrameMs=filter.Diagnostics.Frames==1?frameMs:.95*meanFrameMs+.05*frameMs;peakFrameMs=Math.Max(peakFrameMs,frameMs);
         }
     }

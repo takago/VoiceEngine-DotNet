@@ -1,3 +1,12 @@
+# v0.2.0 (prerelease)
+
+- Desktop PortAudio adapter and Avalonia Tester.
+- Optional Core waveform telemetry and capture-thread live VAD/DTD tuning.
+- Approximate offline trace replay and Android Avalonia Chat candidate.
+- Consolidated Android build, standalone APK, AppCompat, private settings, speaker routing and continuous playback fixes from dev1.
+- Basic Chat and Styled Chat share session logic and Android adapter; separate app IDs.
+- Added TECHNICAL_NOTES.md. dev2 builds and Styled Chat hardware verification pending.
+
 # Changelog
 
 ## v0.1.0 (development prerelease)

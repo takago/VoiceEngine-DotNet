@@ -61,3 +61,10 @@ settings.local.json.*.tmp
 *.pcm
 *.mp3
 *.flac
+
+# VoiceEngine Tester private data
+/tester-settings.json
+/tester-data/
+*.apk
+*.aab
+*.json.tmp

@@ -5,4 +5,7 @@
   <Project Path="tests/AudioParity/AudioParity.csproj" />
   <Project Path="tests/UChatSmoke/UChatSmoke.csproj" />
   <Project Path="tests/VoiceSmoke/VoiceSmoke.csproj" />
+  <Project Path="adapters/Desktop/VoiceEngine.Desktop.csproj" />
+  <Project Path="apps/VoiceEngine.Tester/VoiceEngine.Tester.csproj" />
+  <Project Path="tests/TesterSmoke/TesterSmoke.csproj" />
 </Solution>
