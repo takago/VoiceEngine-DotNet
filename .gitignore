@@ -1,0 +1,63 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+.env
+.env.*
+
+/dist/
+/generated/
+engine.json
+engine.local.json
+engine.json.*.tmp
+engine.local.json.*.tmp
+*.keystore
+*.jks
+Library/
+Temp/
+Logs/
+
+__pycache__/
+*.pyc
+
+# Local VoiceAvatar settings
+avatar.json
+avatar.local.json
+avatar.json.*.tmp
+
+# Local presentation settings (no credentials)
+*.view.json
+*.view.json.*.tmp
+
+# Local Unity display settings (no credentials)
+*.display.json
+*.display.json.*.tmp
+
+# VoiceAvatar local presentation / device state
+avatar.view.json
+avatar.display.json
+avatar.local.json.*.tmp
+avatar.view.json.*.tmp
+avatar.display.json.*.tmp
+avatar.settings.enc
+
+# Audio setup private TTS configuration
+audio-setup-tts.json
+
+# Unified private settings
+settings.json
+settings.local.json
+settings.json.*.tmp
+settings.local.json.*.tmp
+
+# Private configuration migration backups
+*.pre-dev8.bak
+.motionai-settings-*
+
+# Private audio test corpus / diagnostics
+/aec/
+/test-corpus/
+*.wav
+*.pcm
+*.mp3
+*.flac

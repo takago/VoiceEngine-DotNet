@@ -1,0 +1,6 @@
+{
+  "url": "https://YOUR-TTS-SERVER/v1/audio/speech",
+  "model": "YOUR-TTS-MODEL",
+  "voice": "",
+  "apiKey": ""
+}

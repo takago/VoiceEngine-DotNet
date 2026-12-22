@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Version>0.1.0</Version><PackageId>VoiceEngine.StereoKit</PackageId><Authors>TAKAGO LAB</Authors><PackageLicenseExpression>MIT</PackageLicenseExpression></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/VoiceEngine.Core/VoiceEngine.Core.csproj" />
+    <PackageReference Include="StereoKit" Version="0.3.11" />
+  </ItemGroup>
+</Project>

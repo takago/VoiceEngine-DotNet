@@ -1,0 +1,24 @@
+include mk/dotnet.mk
+CORE := src/VoiceEngine.Core/VoiceEngine.Core.csproj
+STEREO := adapters/StereoKit/VoiceEngine.StereoKit.csproj
+TESTS := AecSmoke AudioParity UChatSmoke VoiceSmoke
+.PHONY: build test test-aec test-audio-parity stereokit pack audit clean help
+build: sdk-check
+	"$(DOTNET)" build "$(CORE)" -c "$(CONFIGURATION)"
+stereokit: sdk-check
+	"$(DOTNET)" build "$(STEREO)" -c "$(CONFIGURATION)"
+test: sdk-check
+	@set -e; for t in $(TESTS); do "$(DOTNET)" run -c "$(CONFIGURATION)" --project "tests/$$t"; done
+test-aec: sdk-check
+	"$(DOTNET)" run -c "$(CONFIGURATION)" --project tests/AecSmoke
+test-audio-parity: sdk-check
+	"$(DOTNET)" run -c "$(CONFIGURATION)" --project tests/AudioParity
+pack: sdk-check
+	"$(DOTNET)" pack "$(CORE)" -c Release -o dist/nuget
+	"$(DOTNET)" pack "$(STEREO)" -c Release -o dist/nuget
+audit:
+	python3 tools/audit.py
+clean: sdk-check
+	"$(DOTNET)" clean VoiceEngine-DotNet.slnx -c "$(CONFIGURATION)"
+help:
+	@echo 'make build | test | test-aec | test-audio-parity | stereokit | audit | pack'

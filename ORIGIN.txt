@@ -1,0 +1,2 @@
+Origin: https://github.com/takago/MotionAI-DotNet/tree/v0.9.12
+Source commit: 80f47c531bf47955de3239cfd6aea97605c64df9
