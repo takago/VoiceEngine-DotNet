@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 (development candidate)
+## v0.1.0 (development prerelease)
 
 - Extract the managed audio pipeline, Realtime client, device adapters and regression tests from MotionAI-DotNet v0.9.12.
 - Remove reverse dependencies in the transport and tests. Keep DSP math, profile format, public C# namespaces and defaults unchanged.
