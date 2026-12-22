@@ -1,5 +1,5 @@
 {
-  "voiceengine_commit": "084dc81d6877b784dd3a072b10eeb29af77bbadb",
+  "voiceengine_commit": "4ebbeb200917696d517412f0dafe98ca47d7350e",
   "target": "netstandard2.1",
   "dlls": {
     "Microsoft.Bcl.AsyncInterfaces.dll": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75",
@@ -7,7 +7,7 @@
     "System.Runtime.CompilerServices.Unsafe.dll": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297",
     "System.Text.Encodings.Web.dll": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568",
     "System.Text.Json.dll": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b",
-    "VoiceEngine.Core.dll": "16ec79cfc334608d728de3ce1d0d09e8d43f0fe0697668c51b2ff1026b68763d"
+    "VoiceEngine.Core.dll": "17439a132b45bee488dfe3640add565c8e97ebc0ff79a0c2fc33e58174e9bd22"
   },
   "sources": {
     "VoiceEngine.Core.dll": "project",
