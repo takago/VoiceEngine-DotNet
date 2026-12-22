@@ -21,4 +21,14 @@ audit:
 clean: sdk-check
 	"$(DOTNET)" clean VoiceEngine-DotNet.slnx -c "$(CONFIGURATION)"
 help:
-	@echo 'make build | test | test-aec | test-audio-parity | stereokit | audit | pack'
+	@echo 'make build | test | test-aec | test-audio-parity | stereokit | audit | pack | unity | unity-pack | unity-check | verify-dist'
+
+.PHONY: unity unity-pack unity-check verify-dist
+unity: sdk-check
+	python3 tools/unity_package.py build
+unity-pack: sdk-check
+	python3 tools/unity_package.py pack
+unity-check:
+	python3 tools/unity_package.py check
+verify-dist: sdk-check
+	python3 tools/verify_distribution.py

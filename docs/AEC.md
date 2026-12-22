@@ -1,4 +1,4 @@
-# Acoustic echo cancellation (AEC) — v0.9.12
+# Acoustic echo cancellation (AEC) — VoiceEngine v0.1.0
 
 [日本語](AEC.ja.md)
 
@@ -25,4 +25,4 @@ make test
 ~/.dotnet/dotnet run -c Release --project tests/AecSmoke -- --replay-setup /path/to/aec-stem /path/to/profile.json
 ```
 
-The trace stem excludes suffixes such as `-mic.wav`. Replay is approximate because it cannot reconstruct DSP state from before the trace. Test existing profiles, false interruptions, barge-in, explicit setup, cancellation/retry, reconnection, recording, motion and avatar interaction on each device. Quest requires separate verification.
+The trace stem excludes suffixes such as `-mic.wav`. Replay is approximate because it cannot reconstruct DSP state from before the trace. Test existing profiles, false interruptions, barge-in, explicit setup, cancellation/retry, reconnection, recording and audio-device lifecycle on each device. Quest requires separate verification.

@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.1.0 (local integration candidate)
+## v0.1.0 (development candidate)
 
-- Extract audio, Realtime client, audio device source adapters and four existing regression tests from MotionAI-DotNet v0.9.12.
-- Keep algorithm, settings defaults and current profile formats unchanged. No release or hardware verification yet.
+- Extract the managed audio pipeline, Realtime client, device adapters and regression tests from MotionAI-DotNet v0.9.12.
+- Remove reverse dependencies in the transport and tests. Keep DSP math, profile format, public C# namespaces and defaults unchanged.
+- Add standalone Unity UPM generation, NuGet distribution verification and API quick-start guides. Share runtime dependency and license staging with MotionAI. No duplicate device UI.
+- Full duplex/double talk remain experimental. Standalone UPM and Quest validation are required before claiming support.

@@ -2,28 +2,30 @@
 
 [English](README.md)
 
-MotionAI-DotNet v0.9.12から分離したPure C#の音声処理・Realtime APIライブラリ．v0.1.0のローカル開発候補であり，分離後の実行検証は必要．
+クライアント側で音響エコー除去を行う，UI非依存のPure C#リアルタイム音声対話エンジン．MotionAI-DotNet v0.9.12から分離した．CoreはMotionAI・VRM・Unity・StereoKitに依存しない．
 
-- PCM変換，リサンプリング，AEC，遅延追跡，VAD，DTD，ゲイン，先読み，送信制御．
-- 現行の音声自動調整，プロファイル管理，明示的に有効化する60秒音声診断．TTSは利用者のOpenAI互換APIを使用するため，音声素材は同梱しない．
-- CoreはVRM・MotionAI・Unity・StereoKitに依存しない．StereoKitは別プロジェクト．Unityは初回分離では音声入出力のソースをMotionAIのUPM生成時に組み込む．
-- 初回分離では従来のC#名前空間（`MotionAI.DotNet` / `MotionAI.DotNet.UChat`）を残し，数値処理やAPI名の変更を同時に行わない．旧互換処理を復活させるものではない．
+- 24kHz PCM，リサンプリング，AEC，遅延追跡，VAD，DTD，入力ゲイン，先読み，送信保護．
+- OpenAI互換Realtime API（OpenAI-Compat-Gatewayを主な統合対象とする）．
+- 利用者のTTS APIを使う明示的な音声自動調整，プロファイル管理，明示的に有効化する60秒音声診断，回帰テスト．
+- Unity・StereoKitの音声入出力アダプター．専用UIや音声素材の同梱なし．一般的な環境雑音除去は未実装．
 
-## ビルドと回帰テスト
+## ビルド・利用方法
 
-Microsoft公式のユーザローカルSDK（`~/.dotnet/dotnet`）を利用する．未導入なら `make setup`．
+Microsoft公式のユーザローカルSDK `~/.dotnet/dotnet` を使用する（未導入なら `make setup`）．
 
 ```sh
-make audit
-make build
-make test
-make stereokit
+make audit build test stereokit
+make pack           # ローカルNuGet
+make unity-pack     # 独立Unity UPMとtgz
+make verify-dist    # 配布物の監査とNuGet利用側の実行テスト
 ```
 
-`make test` はモーション・VRM・マイク・TTS・Gatewayを必要としない．`make pack` はローカルNuGet生成のみ．[AECの設定](docs/AEC.ja.md)と[Realtime API](docs/UCHAT.md)を参照．`settings.example.json` はUChatSettings単体の例であり，MotionAIの外側の設定構造は含まない．自動調整を行う場合は `audio-setup-tts.example.json` を `audio-setup-tts.json` として利用者の設定を記入する．APIキーや録音データはGitへ登録しない．
+[API利用例](docs/QUICKSTART.ja.md)，[AEC](docs/AEC.ja.md)，[Realtime API](docs/UCHAT.md)を参照．`settings.example.json` は単体用UChatSettingsの例，`audio-setup-tts.example.json` は自動調整用TTS設定の例である．APIキーや録音データはGitに登録しない．
 
-## 今後の開発
+Unityでは生成した `dist/Unity/package.json` またはtgzをPackage Managerからインストールする．**VoiceEngine同梱版のMotionAI UPMと単体UPMを同時に入れないこと．** MotionAIでは従来の同梱版を使う．StereoKitではNuGetまたはProjectReferenceを使う．初回分離ではC#名前空間を変更せず，アセンブリ・パッケージ名のみVoiceEngineとする．
 
-独立したUnity UPM・音声対話サンプル，LLM/TTSによる試験データ生成，仮想音響環境CLI，Avalonia Tester，自律学習は次段階で開発する．ダブルトーク・全二重は試験的機能である．Quest・IL2CPP・直接OpenAI接続は別途検証が必要．今回は演算式・閾値・自動調整方式を変更しない．
+## 開発状況
+
+v0.1.0開発候補．Phase 1の回帰テストとLinux上のUnity・StereoKitアバター起動は利用者の報告で確認済み．独立UPMのUnityコンパイル，IL2CPP・Quest，他OS，OpenAI直接接続は別途検証する．全二重・ダブルトークは試験的である．演算式と既定値は変更しない．Avalonia Tester，自動試験，自動最適化，自律学習は今後の開発対象とする．
 
 ライセンス：MIT（[LICENSE](LICENSE)）．

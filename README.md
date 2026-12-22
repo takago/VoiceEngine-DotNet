@@ -2,28 +2,30 @@
 
 [日本語](README.ja.md)
 
-Managed C# voice processing and an OpenAI-compatible Realtime WebSocket client, extracted from MotionAI-DotNet v0.9.12. Local 0.1.0 candidate; not yet verified after extraction.
+A UI-independent C# realtime voice conversation engine with client-side acoustic echo cancellation. Extracted from MotionAI-DotNet v0.9.12. Core has no VRM, MotionAI, Unity or StereoKit dependency.
 
-- 24 kHz PCM, resampling, adaptive AEC, delay tracking, near-end VAD, double talk and send protection.
-- Explicit audio setup using user-provided OpenAI-compatible TTS; profile load, opt-in rolling diagnostics, deterministic test harnesses.
-- No dependency on MotionAI, VRM, Unity or StereoKit in `VoiceEngine.Core`. The optional StereoKit project uses StereoKit; the Unity source adapter is staged by the MotionAI package builder in this first integration.
-- Existing C# namespaces (`MotionAI.DotNet` and `MotionAI.DotNet.UChat`) are deliberately kept for the first extraction. There are no wrapper copies of the DSP.
+- 24 kHz PCM, resampling, adaptive AEC, delay tracking, near-end VAD, double talk, gain, onset buffering and send protection.
+- OpenAI-compatible Realtime WebSocket client (OpenAI-Compat-Gateway is the integration target).
+- Explicit audio setup using a user-provided TTS endpoint, profile management, opt-in rolling diagnostics and deterministic regression tests.
+- Optional Unity and StereoKit device adapters. No platform-specific UI. No distributed speech assets. General noise suppression is not yet implemented.
 
-## Build and test
+## Build and use
 
-Use the Microsoft SDK installed at `~/.dotnet/dotnet` (see `make setup` if not installed).
+Use the Microsoft SDK at `~/.dotnet/dotnet` (`make setup` if needed).
 
 ```sh
-make audit
-make build
-make test
-make stereokit
+make audit build test stereokit
+make pack           # local NuGet packages
+make unity-pack     # standalone Unity package and tarball
+make verify-dist    # inspect both distributions and run a NuGet consumer smoke test
 ```
 
-`make pack` creates local NuGet packages. `make test` does not need microphones, TTS, Gateway or VRM. For Realtime integration and setup use the [Realtime guide](docs/UCHAT.md) and [AEC guide](docs/AEC.md). `settings.example.json` contains a standalone serialized UChatSettings object, not the MotionAI outer settings. `audio-setup-tts.example.json` documents the separate TTS config; copy it to `audio-setup-tts.json` and supply your own API settings only when needed. Never commit credentials or recorded speech.
+See [API quick start](docs/QUICKSTART.md), [AEC](docs/AEC.md) and [Realtime API](docs/UCHAT.md). `settings.example.json` describes a standalone UChatSettings object; `audio-setup-tts.example.json` is the optional explicit setup configuration. Never commit keys or recordings.
 
-## Next steps
+Unity: install the generated `dist/Unity/package.json` or the local `.tgz` using Package Manager. **Do not install the standalone UPM alongside a MotionAI UPM that embeds VoiceEngine.** Use the embedded version there. StereoKit: use the `VoiceEngine.StereoKit` NuGet package or a ProjectReference. Both keep the existing C# namespaces (`MotionAI.DotNet`, `MotionAI.DotNet.UChat`, and adapter namespaces) for this extraction; the assembly/package identities are VoiceEngine.
 
-Standalone Unity UPM packaging, a minimal interactive test app, LLM/TTS-generated test corpora, a CLI simulation runner, Avalonia Tester, and calibration-free adaptive learning are follow-up work. Full duplex/double talk remain experimental; direct OpenAI compatibility and Quest/IL2CPP require independent validation. The initial extraction intentionally leaves DSP math, calibration and default values unchanged.
+## Status
 
-License: MIT; see [LICENSE](LICENSE).
+0.1.0 development candidate. Phase 1 integration passed the reported regression and Linux Unity/StereoKit avatar startup tests. Standalone UPM compilation, IL2CPP/Quest, other operating systems and direct OpenAI interoperability need separate verification. Full duplex/double talk are experimental. DSP math and defaults are unchanged. Avalonia Tester, LLM/TTS test generation, virtual acoustic simulation and calibration-free adaptation are future work.
+
+MIT license: [LICENSE](LICENSE).
