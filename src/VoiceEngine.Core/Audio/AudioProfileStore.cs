@@ -43,7 +43,7 @@ public static class AudioProfileStore
             if(!ValidTuning(p)||!AudioProcessingDefaults.ValidTaps(p.Taps)||!AudioProcessingDefaults.ValidDelay(p.MaxDelaySamples/24)||p.MaxDelaySamples%24!=0)return "調整結果の形式を確認してください．";
             var f=new AcousticEchoCanceller(p.Taps,p.MaxDelaySamples/24);
             if(AudioProfileLoader.Apply(f,p)==null)return "調整結果が無効です．再調整してください．";
-            return $"保存済み：{File.GetLastWriteTime(path):yyyy-MM-dd HH:mm}\n遅延 {p.PeakLag/24.0:F1} ms / VAD {p.SetupVadSensitivity:F2} / 先読み {p.SetupLookaheadMs} ms\n{p.SetupReport}";
+            return $"保存済み：{File.GetLastWriteTime(path):yyyy-MM-dd HH:mm}\n遅延 {p.PeakLag/24.0:F1} ms / VAD {p.SetupVadSensitivity:F2} / 測定時の先読み {p.SetupLookaheadMs} ms\n{p.SetupReport}";
         }catch(Exception){return "調整結果を読み込めません．再調整してください．";}
     }
 }

@@ -14,12 +14,13 @@
     "transcriptionModel": "whisper-1"
   },
   "Client_Internal_Param": {
+    "aecAutoTune": true,
     "aecRecordWav": false,
     "aecHoldAdaptationOnDoubleTalk": true,
     "aecNearEndVadEnabled": true,
     "aecNearEndVadSensitivity": 0.5,
     "aecLogEvents": true,
-    "aecOnsetLookaheadMs": 800,
+    "aecOnsetLookaheadMs": 200,
     "playbackBufferSeconds": 300,
     "aecTaps": 1024,
     "aecMaxDelayMs": 500,

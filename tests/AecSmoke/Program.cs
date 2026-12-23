@@ -23,7 +23,7 @@ if((args.Length==2&&args[0]=="--replay")||(args.Length==3&&args[0]=="--replay-se
         var saved=JsonSerializer.Deserialize<AecProfile>(File.ReadAllText(args[2]))??throw new Exception("Invalid setup profile");
         Need(saved.SetupVersion==1,"setup3 profile required");
         var replayDir=Path.Combine(Path.GetTempPath(),"motionai-replay-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(replayDir);
-        try{File.Copy(args[2],UChatAudioProcessor.SetupProfilePath(replayDir,"replay"));replay=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,saved.Taps,saved.MaxDelaySamples/24);replay.LoadAudioSetup(replayDir,"replay");Need(!replay.ProfileLoadFailed,"profile failed to load");}finally{Directory.Delete(replayDir,true);}
+        try{File.Copy(args[2],UChatAudioProcessor.SetupProfilePath(replayDir,"replay"));replay=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,saved.Taps,saved.MaxDelaySamples/24,onsetLookaheadMs:saved.SetupLookaheadMs);replay.LoadAudioSetup(replayDir,"replay");Need(!replay.ProfileLoadFailed,"profile failed to load");}finally{Directory.Delete(replayDir,true);}
     }else replay=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);
     string frameFile=args[1]+"-frames.csv";
     string[][]? frameRows=File.Exists(frameFile)?File.ReadAllLines(frameFile).Skip(1).Select(line=>line.Split(',')).ToArray():null;
@@ -192,12 +192,12 @@ try{
     // Known calibrated path: near speech is weaker than the calibration voice,
     // comparable to echo. Recover the first independently accepted candidate, not
     // necessarily the first physical speech frame. Profile
-    // loading is silent; verify both six- and 100-frame ordered lookahead.
+    // loading is silent; verify six-, twenty- and 100-frame ordered lookahead.
     var known=new AcousticEchoCanceller();var coeff=new float[known.Taps];coeff[known.Taps-1-120]=.1f;
     string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("onset-device")));
     File.WriteAllText(Path.Combine(dir,"profile-"+key+".json"),JsonSerializer.Serialize(new AecProfile{
         Taps=known.Taps,MaxDelaySamples=known.MaxDelaySamples,Delay=1480,PeakLag=1600,NoisePower=1e-10,VoicePower=1e-4,Weights=coeff,SetupVersion=1}));
-    foreach(int lookahead in new[]{60,1000}){
+    foreach(int lookahead in new[]{60,200,1000}){
     int delayFrames=lookahead/10;
     var onset=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:lookahead);onset.LoadAudioSetup(dir,"onset-device",useTuning:false);
     Need(onset.CaptureLookaheadMs==lookahead&&!onset.ProfileLoadFailed,"known profile failed to load");
@@ -226,7 +226,7 @@ try{
         if(firstAudible<0)firstAudible=f;
         if(!onsetAllowed[f]&&f<firstConfirmed&&firstRecovered<0)firstRecovered=f;
     }
-    // Current setup profiles use the protected gate (gain capped at 2), unlike
+    // Current setup profiles use the protected gate (no automatic amplification), unlike
     // the retired adaptive profile. Test actual recovery of blocked near speech.
     // Report physical onset loss separately; a vetoed first frame is not recoverable.
     Console.WriteLine($"Quiet barge-in ({lookahead} ms): first double talk {firstDouble}, first confirmed {firstConfirmed}, recovered {onset.RecoveredOnsetFrames}, first recovered frame {firstRecovered}, first audible frame {firstAudible}, onset loss {(firstAudible<0?-1:(firstAudible-40)*10)} ms, first physical frame gain {onsetGains[40]:F2}, echo-only output power {echoOnlyOutput/(26*frame):G3}");
@@ -267,30 +267,30 @@ try{
 }
 {
     var guard=new AecSendGuard();
-    for(int i=0;i<100;i++){guard.Step(true,false,true,1e-3,1e-6,1e-3,4);Need(guard.Protected&&!guard.Allow&&!guard.Candidate&&guard.Gain<=1,"echo-only must not leak to Gateway");}
+    for(int i=0;i<100;i++){guard.Step(true,false,true,1e-3,1e-6);Need(guard.Protected&&!guard.Allow&&!guard.Candidate,"echo-only must not leak to Gateway");}
     // DTD alone must not open the gate, including prolonged decorrelation.
     for(int i=0;i<700;i++){
-        guard.Step(true,true,false,1e-3,1e-6,1e-3,4,independentVoice:false);
-        Need(!guard.Allow&&!guard.Candidate&&!guard.Confirmed&&guard.Gain<=1,"DTD alone must never open the send gate");
+        guard.Step(true,true,false,1e-3,1e-6,independentVoice:false);
+        Need(!guard.Allow&&!guard.Candidate&&!guard.Confirmed,"DTD alone must never open the send gate");
     }
-    guard.Step(true,true,false,1e-3,1e-6,1e-3,4,independentVoice:true);
+    guard.Step(true,true,false,1e-3,1e-6,independentVoice:true);
     Need(guard.Candidate&&!guard.Allow,"first independent hit pending");
-    guard.Step(true,false,false,1e-3,1e-6,1e-3,4);
+    guard.Step(true,false,false,1e-3,1e-6);
     Need(!guard.Allow,"single hit cannot open gate");
-    guard.Step(true,true,false,1e-3,1e-6,1e-3,4,independentVoice:true);
-    Need(guard.Allow&&guard.Confirmed&&guard.Gain==AecSendGuard.ProtectedGainLimit,"intermittent independent speech opens gate");
-    guard.Step(true,false,false,1e-3,1e-6,1e-3,4);
+    guard.Step(true,true,false,1e-3,1e-6,independentVoice:true);
+    Need(guard.Allow&&guard.Confirmed,"intermittent independent speech opens gate");
+    guard.Step(true,false,false,1e-3,1e-6);
     Need(guard.Allow&&!guard.Confirmed,"short detector gap preserves speech");
-    for(int i=0;i<20;i++)guard.Step(true,false,false,1e-3,1e-6,1e-3,4);
+    for(int i=0;i<20;i++)guard.Step(true,false,false,1e-3,1e-6);
     Need(!guard.Allow,"hangover expires");
     guard.Reset();
-    for(int i=0;i<2;i++){guard.Step(true,false,false,1e-3,1e-6,1e-3,4,strongVoice:true);Need(!guard.Allow,"strong onset pending");}
-    guard.Step(true,false,false,1e-3,1e-6,1e-3,4,strongVoice:true);
+    for(int i=0;i<2;i++){guard.Step(true,false,false,1e-3,1e-6,strongVoice:true);Need(!guard.Allow,"strong onset pending");}
+    guard.Step(true,false,false,1e-3,1e-6,strongVoice:true);
     Need(guard.Allow&&guard.Confirmed,"qualified strong voice opens gate");
-    guard.Step(true,false,true,1e-3,1e-6,1e-3,4);Need(!guard.Allow,"echo dominant closes gate immediately");
-    for(int i=0;i<20;i++)guard.Step(false,false,false,1e-6,1e-6,1e-3,4);
-    Need(!guard.Protected&&guard.Allow&&guard.Gain<=1,"quiet microphone not amplified");
-    guard.Step(false,false,false,1e-3,1e-6,1e-3,4);Need(guard.Allow&&guard.Gain==4,"near-only speech gain");
+    guard.Step(true,false,true,1e-3,1e-6);Need(!guard.Allow,"echo dominant closes gate immediately");
+    for(int i=0;i<20;i++)guard.Step(false,false,false,1e-6,1e-6);
+    Need(!guard.Protected&&guard.Allow,"quiet reference tail expires");
+    guard.Step(false,false,false,1e-3,1e-6);Need(guard.Allow,"near-only speech allowed");
     var protectedFilter=new AcousticEchoCanceller(1024,500);
     var w=new float[1024];w[1023-120]=.5f;
     var saved=new AecProfile{Taps=1024,MaxDelaySamples=12000,Delay=2880,PeakLag=3000,Weights=w,NoisePower=1e-7,VoicePower=1e-3,SetupVersion=1};
@@ -309,8 +309,8 @@ try{
         var weights=new float[1024];weights[1023-120]=.3f;
         var p=new AecProfile{Taps=1024,MaxDelaySamples=7200,Delay=1480,PeakLag=1600,NoisePower=1e-7,VoicePower=.001,Weights=weights,SetupVersion=1,SetupVadSensitivity=.55f,SetupLookaheadMs=300};
         AudioProfileStore.Save(UChatAudioProcessor.SetupProfilePath(temp,"parity"),p);
-        var live=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);live.LoadAudioSetup(temp,"parity");
-        var recorded=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);recorded.LoadAudioSetup(temp,"parity",record:true);
+        var live=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:p.SetupLookaheadMs);live.LoadAudioSetup(temp,"parity");
+        var recorded=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:p.SetupLookaheadMs);recorded.LoadAudioSetup(temp,"parity",record:true);
         var recordedPcm=new List<byte>();
         var offline=new AudioSetupReplay(p,true,true);var reference=new float[360*frame];var setupInput=new float[reference.Length];var r=new Random(817);
         for(int i=0;i<reference.Length;i++){reference[i]=i<240*frame?Noise(r)*.2f:0;setupInput[i]=(i>=1600?.3f*reference[i-1600]:0)+(i>=100*frame&&i<160*frame?.05f*(float)Math.Sin(i*.06):0);}
@@ -367,18 +367,15 @@ try{
     ring.Reset();ring.Write(samples,frame,2000,true,fresh);Need(ring.Read(2000,timingHistory,out missing)==frame,"old generation after reset");
     Console.WriteLine("Capture clock / render epoch and overlap PASS");
 }
-// Independent gain state and lookahead reset do not leak previous speech.
+// Lookahead reset does not leak previous speech.
 {
-    var gain=new InputGainController();var signal=new float[frame];Array.Fill(signal,.1f);
-    gain.Apply(signal,3,false);Need(gain.Applied==2&&signal.All(v=>v==.2f),"gain ramp");
-    gain.Apply(signal,1,false);Need(gain.Applied==1,"immediate gain reduction");
-    gain.Apply(signal,4,true);Need(gain.Applied==4,"confirmed gain");gain.Reset();Need(gain.Applied==1,"gain reset");
+    var signal=new float[frame];
     var onset=new OnsetBuffer(20);var candidate=new float[frame];Array.Fill(candidate,.25f);
-    Array.Clear(signal);onset.Push(signal,candidate,true,false,1);Need(signal.All(v=>v==0),"lookahead warmup");
-    Array.Clear(signal);onset.Push(signal,candidate,true,true,1);Need(onset.RecoveredFrames==1,"onset recovery");
-    Array.Clear(signal);onset.Push(signal,candidate,false,false,1);Need(signal.All(v=>v==.25f),"recovered candidate samples missing at exact lookahead offset");
-    onset.Reset();Array.Clear(signal);onset.Push(signal,candidate,false,false,1);Need(signal.All(v=>v==0)&&onset.RecoveredFrames==0,"old onset leaked across reset");
-    Console.WriteLine("Gain and onset state PASS");
+    Array.Clear(signal);onset.Push(signal,candidate,true,false);Need(signal.All(v=>v==0),"lookahead warmup");
+    Array.Clear(signal);onset.Push(signal,candidate,true,true);Need(onset.RecoveredFrames==1,"onset recovery");
+    Array.Clear(signal);onset.Push(signal,candidate,false,false);Need(signal.All(v=>v==.25f),"recovered candidate samples missing at exact lookahead offset");
+    onset.Reset();Array.Clear(signal);onset.Push(signal,candidate,false,false);Need(signal.All(v=>v==0)&&onset.RecoveredFrames==0,"old onset leaked across reset");
+    Console.WriteLine("Onset state PASS");
 }
 // Concurrent capture / transport / save. Every saved WAV and CSV must describe one snapshot.
 {
@@ -437,9 +434,20 @@ try{
         var weights=new float[1024];weights[903]=.3f;
         var profile=new AecProfile{Taps=1024,MaxDelaySamples=7200,Delay=1480,PeakLag=1600,NoisePower=1e-7,VoicePower=.001,Weights=weights,SetupVersion=1,SetupVadSensitivity=.55f,SetupLookaheadMs=300};
         string path=UChatAudioProcessor.SetupProfilePath(folder,"device");AudioProfileStore.Save(path,profile);
+        var applicationDefaults=new UChatSettings();
+        Need(applicationDefaults.AecOnsetLookaheadMs==200&&applicationDefaults.AecNearEndVadSensitivity==.5f&&applicationDefaults.AecAutoTune,"application AEC defaults");
+        var defaultMonitor=new AudioMonitor();
+        var defaultProcessor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:applicationDefaults.AecOnsetLookaheadMs,nearEndVadSensitivity:applicationDefaults.AecNearEndVadSensitivity){Monitor=defaultMonitor};
+        defaultProcessor.LoadAudioSetup(folder,"device",useTuning:applicationDefaults.AecAutoTune);
+        Need(defaultProcessor.CaptureLookaheadMs==200,"200 ms default survives old saved tuning");
+        defaultProcessor.BeginCapture(0);defaultProcessor.ProcessCapture(new byte[frame*2]);
+        Need(defaultMonitor.Snapshot().Frames[^1].Sensitivity==.55f,"device profile sensitivity is applied");
+        defaultProcessor.LoadAudioSetup(folder,"missing-device",useTuning:applicationDefaults.AecAutoTune);
+        defaultProcessor.BeginCapture(frame);defaultProcessor.ProcessCapture(new byte[frame*2]);
+        Need(defaultProcessor.ProfileLoadFailed&&defaultProcessor.CaptureLookaheadMs==0&&defaultMonitor.Snapshot().Frames[^1].Sensitivity==.5f,"missing profile restores configured sensitivity and protection");
         var profileProcessor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:80,nearEndVadSensitivity:.4f);
         profileProcessor.LoadAudioSetup(folder,"device");
-        Need(profileProcessor.CaptureLookaheadMs==300&&profileProcessor.Diagnostics.DelayLocked&&!profileProcessor.ProfileLoadFailed,"load-only tuning");
+        Need(profileProcessor.CaptureLookaheadMs==80&&profileProcessor.Diagnostics.DelayLocked&&!profileProcessor.ProfileLoadFailed,"saved profile must not override configured lookahead");
         profileProcessor.LoadAudioSetup(folder,"device",record:true,useTuning:false);
         Need(profileProcessor.CaptureLookaheadMs==80&&!profileProcessor.ProfileLoadFailed,"manual tuning must restore configured value");
         profileProcessor.BeginCapture(0);profileProcessor.ProcessCapture(new byte[frame*2]);profileProcessor.SaveConversationTrace();
@@ -449,7 +457,7 @@ try{
         File.WriteAllText(path,"invalid json");profileProcessor.LoadAudioSetup(folder,"device");
         Need(profileProcessor.ProfileLoadFailed&&!profileProcessor.Diagnostics.DelayLocked&&!profileProcessor.TraceEnabled,"invalid profile silent fallback");
         AudioProfileStore.Save(path,profile);profileProcessor.LoadAudioSetup(folder,"device");
-        Need(!profileProcessor.ProfileLoadFailed&&profileProcessor.CaptureLookaheadMs==300,"restore valid profile after failure");
+        Need(!profileProcessor.ProfileLoadFailed&&profileProcessor.CaptureLookaheadMs==80,"restore valid profile after failure");
         profile.SetupVersion=0;AudioProfileStore.Save(path,profile);profileProcessor.LoadAudioSetup(folder,"device");
         Need(profileProcessor.ProfileLoadFailed&&!profileProcessor.Diagnostics.DelayLocked,"retired profile format must fall back without measurement");
         profile.SetupVersion=1;AudioProfileStore.Save(path,profile);profileProcessor.LoadAudioSetup(folder,"device");

@@ -7,7 +7,7 @@
     <PackageId>VoiceEngine.Core</PackageId>
     <AssemblyName>VoiceEngine.Core</AssemblyName>
     <RootNamespace>VoiceEngine</RootNamespace>
-    <Version>0.2.4-dev2</Version>
+    <Version>0.2.4</Version>
     <Authors>TAKAGO LAB</Authors>
     <Description>Managed realtime voice processing, acoustic echo cancellation and Realtime API client.</Description>
     <RepositoryUrl>https://github.com/takago/VoiceEngine-DotNet</RepositoryUrl>
@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AecSmoke" />
+    <InternalsVisibleTo Include="ReplaySmoke" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
     <PackageReference Include="System.Text.Json" Version="10.0.16" />

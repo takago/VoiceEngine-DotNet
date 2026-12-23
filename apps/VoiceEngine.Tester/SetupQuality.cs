@@ -30,7 +30,7 @@ internal static class SetupQuality
         Row(report,"推定遅延","遅延","ms","F1","参考値",min:0),
         Row(report,"相関","相関","","F2","参考値",min:-1,max:1),
         Row(report,"VAD感度","VAD感度","","F2","調整値",min:0,max:1),
-        Row(report,"先読み","先読み","ms","F0","調整値",min:0),
+        Row(report,"先読み（測定時）","先読み","ms","F0","測定値",min:0),
         Row(report,"同時発話区間の有音","同時発話区間の有音","ms","F0","正解ラベルなし",min:0)
     };
     internal static string? Overall(Metric[] rows)

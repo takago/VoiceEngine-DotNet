@@ -1,7 +1,7 @@
 include mk/dotnet.mk
 CORE := src/VoiceEngine.Core/VoiceEngine.Core.csproj
 STEREO := adapters/StereoKit/VoiceEngine.StereoKit.csproj
-TESTS := AecSmoke AudioParity UChatSmoke VoiceSmoke TesterSmoke ChatMediaSmoke
+TESTS := AecSmoke AudioParity UChatSmoke VoiceSmoke TesterSmoke ChatMediaSmoke ReplaySmoke
 .PHONY: build test test-aec test-audio-parity stereokit pack audit clean help
 build: sdk-check
 	"$(DOTNET)" build "$(CORE)" -c "$(CONFIGURATION)"

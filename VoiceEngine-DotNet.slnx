@@ -9,4 +9,5 @@
   <Project Path="apps/VoiceEngine.Tester/VoiceEngine.Tester.csproj" />
   <Project Path="tests/TesterSmoke/TesterSmoke.csproj" />
   <Project Path="tests/ChatMediaSmoke/ChatMediaSmoke.csproj" />
+  <Project Path="tests/ReplaySmoke/ReplaySmoke.csproj" />
 </Solution>

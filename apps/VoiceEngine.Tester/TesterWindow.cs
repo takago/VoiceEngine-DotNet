@@ -16,7 +16,7 @@ public sealed partial class TesterWindow : Window
     readonly ComboBox input=new(){MinWidth=220},output=new(){MinWidth=220},mode=new(){ItemsSource=new[]{"aecFullDuplex","halfDuplex","fullDuplex"},SelectedIndex=0};
     readonly TextBox url=Box("Realtime URL"),model=Box("Model"),key=new(){Watermark="API key",PasswordChar='●'},voice=Box("Voice"),instructions=Box("Instructions"),ttsPath=Box("TTS設定ファイル"),message=Box("テキストを入力"),stem=Box("診断ファイルの共通stem（-mic.wavを除く）");
     readonly TextBox sensitivity=Box("0–1"),lookahead=Box("0–1000 ms"),taps=Box("128–4096"),delay=Box("20–500 ms"),vadThreshold=Box("0–1"),silence=Box("100–5000 ms");
-    readonly CheckBox nearVad=new(){Content="Near-end VAD"},hold=new(){Content="DTD時の係数更新停止（試験的）"},logging=new(){Content="イベントログ"},record=new(){Content="診断録音（次の接続から）"},autoTune=new(){Content="プロファイルの調整値を使用"},extensions=new(){Content="Gateway拡張"};
+    readonly CheckBox nearVad=new(){Content="Near-end VAD"},hold=new(){Content="DTD時の係数更新停止（試験的）"},logging=new(){Content="イベントログ"},record=new(){Content="診断録音（次の接続から）"},autoTune=new(){Content="プロファイルのVAD感度を使用"},extensions=new(){Content="Gateway拡張"};
     readonly TextBlock status=Label("未接続"),metrics=Label(""),dialog=Label(""),setupText=Label("未調整"),profileText=Label("選択したデバイスの調整結果を確認していません．"),replayText=Label(""),coreStatus=Label(""),performance=Label(""),transport=Label("");
     // Only the Core's ReadingText is a permission to speak; other guidance stays neutral.
     readonly TextBlock setupReading=new(){Foreground=Avalonia.Media.Brushes.Red,FontSize=24,FontWeight=Avalonia.Media.FontWeight.Bold,TextWrapping=Avalonia.Media.TextWrapping.Wrap,Margin=new Thickness(2),IsVisible=false};
@@ -27,7 +27,7 @@ public sealed partial class TesterWindow : Window
     readonly WaveView[] waves={new(0,"#70DBA4"),new(1,"#73BDF1"),new(2,"#F6CC73"),new(3,"#ECA4CC")};readonly FlagsView flags=new();
     readonly TabControl tabs=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(100)};
-    readonly string directory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VoiceEngine","aec");
+    readonly string directory=Path.GetFullPath(Environment.GetEnvironmentVariable("VOICEENGINE_TESTER_PROFILE_DIR")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VoiceEngine","aec"));
     UChatEngine? engine;DesktopAudio? audio;AudioMonitor? monitor;UChatSettings config=new();string lastProfile="",lastProfileDevice="";bool working,paused,closing,closeRequested,closeInProgress;
     readonly CancellationTokenSource closeCancellation=new();
     SessionKind session;
@@ -36,7 +36,7 @@ public sealed partial class TesterWindow : Window
     readonly Process process=Process.GetCurrentProcess();
     public TesterWindow()
     {
-        Title="VoiceEngine Tester — v0.2.4-dev2";Width=1220;Height=850;MinWidth=760;MinHeight=620;
+        Title="VoiceEngine Tester — v0.2.4";Width=1220;Height=850;MinWidth=760;MinHeight=620;
         var header=Stack(refresh,Label("入力"),input,Label("出力"),output,connect,disconnect);header.Orientation=Orientation.Horizontal;header.Spacing=8;
         tabs.Items.Add(new TabItem{Header="モニター",Content=MonitorPanel()});tabs.Items.Add(new TabItem{Header="接続・パラメータ",Content=Scroll(SettingsPanel())});tabs.Items.Add(new TabItem{Header="音声調整",Content=AudioSetupPanel()});tabs.Items.Add(new TabItem{Header="診断・再現試験",Content=Scroll(Stack(Label("録音は明示的に有効化して接続してください．最後の60秒を保存します．"),saveTrace,skipProfile,Label("この設定は次のAEC会話接続1回だけ有効です．保存ファイルは変更せず，未調整時と同じ半二重保護を維持します．"),coreStatus,eventText,Label("診断WAVの共通stemを入力してください．再現試験はネットワークに接続しません．"),stem,replay,replayText))});
         var root=new Grid{RowDefinitions=new RowDefinitions("Auto,Auto,*,Auto"),Margin=new Thickness(12)};Add(root,header,0);Add(root,status,1);Add(root,tabs,2);Add(root,performance,3);Content=root;
@@ -53,8 +53,8 @@ public sealed partial class TesterWindow : Window
     static StackPanel Stack(params Control[] controls){var p=new StackPanel{Spacing=7};foreach(var c in controls)p.Children.Add(c);return p;}
     static ScrollViewer Scroll(Control c)=>new(){Content=c,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto};
     static void Add(Grid g,Control c,int row){Grid.SetRow(c,row);g.Children.Add(c);}
-    Control MonitorPanel(){var g=new Grid{RowDefinitions=new RowDefinitions("Auto,*,*,*,*,Auto,Auto,Auto,Auto"),Margin=new Thickness(4)};var bar=Stack(Label("最大表示秒数"),seconds,pause,mute,stopReply);bar.Orientation=Orientation.Horizontal;Add(g,bar,0);for(int i=0;i<4;i++){var r=new Grid{ColumnDefinitions=new ColumnDefinitions("205,*")};r.Children.Add(waveLabels[i]);Grid.SetColumn(waves[i],1);r.Children.Add(waves[i]);Add(g,r,i+1);}var timeline=new Grid{ColumnDefinitions=new ColumnDefinitions("205,*")};timeline.Children.Add(Label("Far / Near VAD / DTD / Local send"));Grid.SetColumn(flags,1);timeline.Children.Add(flags);Add(g,timeline,5);Add(g,Stack(timeAxis,metrics,transport),6);Add(g,dialog,7);var msg=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};msg.Children.Add(message);Grid.SetColumn(send,1);msg.Children.Add(send);Add(g,msg,8);return g;}
-    Control SettingsPanel()=>Stack(Label("接続先・認証（APIキーは非表示）"),url,model,key,voice,instructions,extensions,Label("音声モード"),mode,autoTune,nearVad,hold,logging,record,Label("Near-end VAD感度"),sensitivity,Label("Lookahead ms（再接続）"),lookahead,Label("AEC taps（再接続・再調整が必要な場合あり）"),taps,Label("最大遅延 ms（再接続・再調整が必要な場合あり）"),delay,Label("サーバVAD閾値（再接続）"),vadThreshold,Label("サーバVAD無音判定 ms（再接続）"),silence,Label("TTS設定ファイル"),ttsPath,apply,activeTuning,saveSettings,Label("既存のMotionAI設定は変更しません．保存先は settings.local.json です．"));
+    Control MonitorPanel(){var g=new Grid{RowDefinitions=new RowDefinitions("Auto,*,*,*,*,Auto,Auto,100,Auto"),Margin=new Thickness(4)};var bar=Stack(Label("最大表示秒数"),seconds,pause,mute,stopReply);bar.Orientation=Orientation.Horizontal;Add(g,bar,0);for(int i=0;i<4;i++){var r=new Grid{ColumnDefinitions=new ColumnDefinitions("205,*")};r.Children.Add(waveLabels[i]);Grid.SetColumn(waves[i],1);r.Children.Add(waves[i]);Add(g,r,i+1);}var timeline=new Grid{ColumnDefinitions=new ColumnDefinitions("205,*")};timeline.Children.Add(FlagsView.CreateLegend());Grid.SetColumn(flags,1);timeline.Children.Add(flags);Add(g,timeline,5);Add(g,Stack(timeAxis,metrics,transport),6);dialogScroll.Content=dialog;Add(g,dialogScroll,7);var msg=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};msg.Children.Add(message);Grid.SetColumn(send,1);msg.Children.Add(send);Add(g,msg,8);return g;}
+    Control SettingsPanel()=>Stack(Label("接続先・認証（APIキーは非表示）"),url,model,key,voice,instructions,extensions,Label("音声モード"),mode,autoTune,nearVad,hold,logging,record,Label("Near-end VAD感度"),sensitivity,Label("先読み ms（既定200・再接続）"),lookahead,Label("AEC taps（再接続・再調整が必要な場合あり）"),taps,Label("最大遅延 ms（再接続・再調整が必要な場合あり）"),delay,Label("サーバVAD閾値（再接続）"),vadThreshold,Label("サーバVAD無音判定 ms（再接続）"),silence,Label("TTS設定ファイル"),ttsPath,apply,activeTuning,saveSettings,Label("既存のMotionAI設定は変更しません．保存先は settings.local.json です．"));
     void LoadConfig(){try{string path=File.Exists("settings.local.json")?"settings.local.json":"settings.json";if(File.Exists(path)){using var doc=JsonDocument.Parse(File.ReadAllText(path));var root=doc.RootElement;if(root.TryGetProperty("chat",out var c))root=c;config=root.Deserialize<UChatSettings>()??new();}}catch{status.Text="設定ファイルを読み込めません．";}url.Text=config.Url;model.Text=config.Model;key.Text=config.ApiKey;voice.Text=config.Voice;instructions.Text=config.Instructions;mode.SelectedItem=config.ClientInternal.AudioMode;autoTune.IsChecked=config.AecAutoTune;nearVad.IsChecked=config.AecNearEndVadEnabled;hold.IsChecked=config.AecHoldAdaptationOnDoubleTalk;logging.IsChecked=config.AecLogEvents;record.IsChecked=config.AecRecordWav;extensions.IsChecked=config.GatewayExtensions;sensitivity.Text=F(config.AecNearEndVadSensitivity);lookahead.Text=F(config.AecOnsetLookaheadMs);taps.Text=F(config.AecTaps);delay.Text=F(config.AecMaxDelayMs);vadThreshold.Text=F(config.VadThreshold);silence.Text=F(config.SilenceDurationMs);ttsPath.Text=Path.GetFullPath("audio-setup-tts.json");}
     static string F(object x)=>Convert.ToString(x,CultureInfo.InvariantCulture)??"";
     static int Int(TextBox b)=>int.Parse(b.Text??"",CultureInfo.InvariantCulture);static float Float(TextBox b)=>float.Parse(b.Text??"",CultureInfo.InvariantCulture);
@@ -211,7 +211,7 @@ public sealed partial class TesterWindow : Window
             coreStatus.Text=e.AudioProcessing.Status;
             if(e.AudioProcessing.Mode!=UChatAudioMode.AecFullDuplex)metrics.Text="AEC無効モード：4波形モニターはAECモードで有効です．";
             if(!Offline&&!e.Connected&&!working){await StopAfterFault("Realtimeセッション終了",false);return;}
-            dialog.Text=$"ユーザ：{e.UserText}\nAI：{e.AssistantText}";
+            UpdateDialog($"ユーザ：{e.UserText}\nAI：{e.AssistantText}");
             if(Offline&&session!=SessionKind.Preview&&e.AudioProcessing.Diagnostic is { } d){UpdateSetupView(d);if(!working&&await AdvanceLocalTest(d))return;}
         }
         if(monitor is { } m){

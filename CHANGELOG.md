@@ -1,4 +1,13 @@
-# v0.2.2 (development prerelease)
+# Changelog
+
+## v0.2.4 (development prerelease)
+
+- Integrate C: no automatic post-AEC gain, near-evidence send policy, 200 ms default lookahead.
+- Keep configured lookahead during profile load and calibration; keep saved coefficients and VAD sensitivity.
+- Retain deterministic offline replay and stress tests; no experimental comparison UI.
+- Keep four waveform panels stable as conversation text grows; add aligned color legends for Far, near VAD, DTD and local send.
+- Simplify Tester session lifecycle and improve profile review. Full duplex and double talk remain experimental.
+- Low-level AecSendGuard gain API removed; direct users must update and rebuild.
 
 ## v0.2.4-dev2 (development candidate)
 

@@ -44,7 +44,7 @@ public sealed class UChatAudioProcessor
     int resetCaptureRequested;
     public string SendGuardSummary=>pipeline?.SendGuardSummary??"";
     public string RuntimeSummary=>pipeline?.RuntimeSummary??"";
-    public const int OnsetLookaheadMs=AudioProcessingDefaults.MaxLookaheadMs;
+    public const int OnsetLookaheadMs=AudioProcessingDefaults.ApplicationLookaheadMs;
     public int CaptureLookaheadMs=>ProfileVerified?pipeline!.LookaheadMs:0;
     public long RecoveredOnsetFrames=>pipeline?.RecoveredFrames??0;
     public bool TraceEnabled=>trace!=null;
@@ -79,7 +79,8 @@ public sealed class UChatAudioProcessor
         render.Reset();
         if(!skipSavedProfile)appliedProfile=AudioProfileLoader.ReadAndApply(filter,SetupProfilePath(directory,deviceKey));
         setupLoadAttempted=true;
-        if(useTuning&&appliedProfile is { } p){filter.NearEndVadSensitivity=p.Profile.SetupVadSensitivity;pipeline.SetLookahead(p.Profile.SetupLookaheadMs);}
+        // Saved sensitivity is optional; the configured lookahead is always authoritative.
+        if(useTuning&&appliedProfile is { } p)filter.NearEndVadSensitivity=p.Profile.SetupVadSensitivity;
         if(record){var recording=new AecWaveTrace(Path.Combine(directory,"traces"),"conversation");if(appliedProfile?.Profile is AecProfile loaded)recording.SetProfile(AudioProfileStore.WithAppliedTuning(loaded,filter.NearEndVadSensitivity,pipeline.LookaheadMs));trace=recording;}
     }
     internal bool LoadEvaluationProfile(AecProfile profile)
@@ -149,12 +150,12 @@ public sealed class UChatAudioProcessor
             var recording=trace;
             var monitor=Monitor;
             if(recording!=null||monitor!=null)Array.Copy(output!,aecOutput!,Frame);
-            pipeline!.Process(microphone!,output!,playbackActive,verified,appliedProfile?.InputGain??1,appliedProfile?.NoisePower??0,appliedProfile?.VoicePower??0);
-            recording?.Add(microphone!,history,history.Length-Frame,aecOutput!,output!,captureNext,playbackActive,d,filter.LastCorrelation,filter.LastVadConfidence,pipeline.SendProtected,pipeline.SendAllowed,pipeline.AppliedInputGain,absent);
+            pipeline!.Process(microphone!,output!,playbackActive,verified,appliedProfile?.NoisePower??0,appliedProfile?.VoicePower??0);
+            recording?.Add(microphone!,history,history.Length-Frame,aecOutput!,output!,captureNext,playbackActive,d,filter.LastCorrelation,filter.LastVadConfidence,pipeline.SendProtected,pipeline.SendAllowed,1,absent);
             for(int i=0;i<Frame;i++){float v=output![i];int value=(int)Math.Round(Math.Max(-1,Math.Min(32767f/32768,v))*32768);int k=offset+i*2;pcm[k]=(byte)(value&255);pcm[k+1]=(byte)((value>>8)&255);}
             captureClock.Advance(Frame);
             frameMs=(Stopwatch.GetTimestamp()-begin)*1000.0/Stopwatch.Frequency;
-            monitor?.Publish(microphone!,history,aecOutput!,output!,new AudioMonitorState(captureNext-Frame,d,playbackActive,filter.LastVadCandidate,filter.LastEchoDominant,pipeline.SendProtected,pipeline.SendAllowed,pipeline.SendConfirmed,verified,false,filter.LastVadConfidence,filter.LastCorrelation,filter.LastCoherence,pipeline.AppliedInputGain,filter.NearEndVadSensitivity,frameMs,absent,CaptureLookaheadMs,filter.NearEndVadEnabled,filter.HoldAdaptationOnDoubleTalk,EventLogging,filter.SetupProfileProtected));
+            monitor?.Publish(microphone!,history,aecOutput!,output!,new AudioMonitorState(captureNext-Frame,d,playbackActive,filter.LastVadCandidate,filter.LastEchoDominant,pipeline.SendProtected,pipeline.SendAllowed,pipeline.SendConfirmed,verified,false,filter.LastVadConfidence,filter.LastCorrelation,filter.LastCoherence,1,filter.NearEndVadSensitivity,frameMs,absent,CaptureLookaheadMs,filter.NearEndVadEnabled,filter.HoldAdaptationOnDoubleTalk,EventLogging,filter.SetupProfileProtected));
             meanFrameMs=filter.Diagnostics.Frames==1?frameMs:.95*meanFrameMs+.05*frameMs;peakFrameMs=Math.Max(peakFrameMs,frameMs);
         }
     }
@@ -167,7 +168,7 @@ public sealed class UChatAudioProcessor
             string delay=d.DelayLocked?$"{d.DelayMs:F1} ms":"--";
             string erle=d.ErleValid?$"{d.ErleDb:F1} dB (linear {d.LinearErleDb:F1})":"--";
             string extra=(setupLoadAttempted?ProfileStatus+"\n":"")+(trace==null?"":trace.Status+"\n")+(pipeline!.ProfileWarning?"AEC cancellation weak: disconnect and run audio setup\n":"");
-            return extra+$"AEC {state} | delay {delay} | corr {filter.LastCorrelation:F2}\nAEC {frameMs:F2} ms / 10 ms (avg {meanFrameMs:F2}, peak {peakFrameMs:F2})\nDSP {d.ProcessingMs:F2} ms\nERLE {erle} | SIMD {(System.Numerics.Vector.IsHardwareAccelerated?"on":"scalar")}\nEcho {filter.LastEchoDominant} | near {filter.LastNearEvidence} | coherence {filter.LastCoherence:F2} | gain {pipeline!.AppliedInputGain:F2}x | candidate {filter.LastNearCandidate}\nNear VAD {(filter.NearEndVadEnabled?"on":"off")} | score {filter.LastVadConfidence:F2} | sensitivity {filter.NearEndVadSensitivity:F2} | band {filter.LastVadBandRatio:F2} | periodicity {filter.LastVadPeriodicity:F2}\nOnset buffer {CaptureLookaheadMs} ms | recovered {pipeline!.RecoveredFrames} frames\n{RuntimeSummary}\n{SendGuardSummary} | 学習済み係数 {(filter.SetupProfileProtected?"固定":"未調整")}\n{TimingSummary}";
+            return extra+$"AEC {state} | delay {delay} | corr {filter.LastCorrelation:F2}\nAEC {frameMs:F2} ms / 10 ms (avg {meanFrameMs:F2}, peak {peakFrameMs:F2})\nDSP {d.ProcessingMs:F2} ms\nERLE {erle} | SIMD {(System.Numerics.Vector.IsHardwareAccelerated?"on":"scalar")}\nEcho {filter.LastEchoDominant} | near {filter.LastNearEvidence} | coherence {filter.LastCoherence:F2} | candidate {filter.LastNearCandidate}\nNear VAD {(filter.NearEndVadEnabled?"on":"off")} | score {filter.LastVadConfidence:F2} | sensitivity {filter.NearEndVadSensitivity:F2} | band {filter.LastVadBandRatio:F2} | periodicity {filter.LastVadPeriodicity:F2}\nOnset buffer {CaptureLookaheadMs} ms | recovered {pipeline!.RecoveredFrames} frames\n{RuntimeSummary}\n{SendGuardSummary} | 学習済み係数 {(filter.SetupProfileProtected?"固定":"未調整")}\n{TimingSummary}";
         }
     }
 }

@@ -16,12 +16,12 @@ internal sealed class OnsetBuffer
     public long RecoveredFrames {get;private set;}
     public void Reset(){next=count=run=gap=0;Array.Clear(pending,0,pending.Length);RecoveredFrames=0;}
     public void Push(float[] output,float[] linear,
-        bool candidate,bool confirmed,float gain)
+        bool candidate,bool confirmed)
     {
         int offset=next*Frame;
         Array.Copy(output,0,normal,offset,Frame);
         pending[next]=candidate&&!confirmed;
-        if(pending[next])for(int i=0;i<Frame;i++)recover[offset+i]=Math.Max(-1,Math.Min(1,linear[i]*gain));
+        if(pending[next])for(int i=0;i<Frame;i++)recover[offset+i]=Math.Max(-1,Math.Min(1,linear[i]));
         if(candidate){
             if(confirmed){
                 for(int age=1;age<=Math.Min(run,Delay);age++){

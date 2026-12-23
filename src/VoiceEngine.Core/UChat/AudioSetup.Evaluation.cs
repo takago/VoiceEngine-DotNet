@@ -19,10 +19,10 @@ public sealed partial class AudioSetup
         if(lags.Count<2)throw new InvalidOperationException("スピーカー音との対応を十分に確認できませんでした．音量やマイクを確認し，診断データを保存してください．");lags.Sort();int lag=lags[lags.Count/2];if(lags.Count(x=>Math.Abs(x-lag)<=240)<Math.Max(2,(lags.Count+1)/2))throw new InvalidOperationException("音声の遅延が安定しません．音声デバイスを確認してください．");
         evalLog.AppendLine($"Selected lag {lag/24.0:F2} ms; taps {taps}; max delay {maxDelay} ms");echo.EvaluationReport=evalLog.ToString();
         // Retain the existing GCC-PHAT / frequency-domain fit. Evaluation below uses live capture code,
-        // including delay tracking, send protection, gain and lookahead. No offline-only filter switches.
+        // including delay tracking, send protection and lookahead. No offline-only filter switches.
         var filter=new AcousticEchoCanceller(taps,maxDelay){HoldAdaptationOnDoubleTalk=hold,NearEndVadEnabled=nearVad};filter.SeedSetupDelay(lag);filter.SetNoisePower(noise);filter.SetVoicePower(voice);
         var learned=filter.ExportProfile();learned.Weights=EchoPathEstimator.FitSetupWeights(echo.Mic,echo.Ref,split,learned.Delay,taps,ct);
-        learned.NoisePower=noise;learned.VoicePower=voice;learned.SetupVersion=1;learned.SetupVadSensitivity=AudioProcessingDefaults.ApplicationVadSensitivity;learned.SetupLookaheadMs=AudioProcessingDefaults.ApplicationLookaheadMs;
+        learned.NoisePower=noise;learned.VoicePower=voice;learned.SetupVersion=1;learned.SetupVadSensitivity=AudioProcessingDefaults.ApplicationVadSensitivity;learned.SetupLookaheadMs=configuredLookahead;
         evalLog.AppendLine($"Learned weight power {learned.Weights.Sum(x=>(double)x*x):G6}; peak lag {learned.PeakLag/24.0:F2} ms");
         echo.EvaluationReport=evalLog.ToString();
         // Echo-only held-out suffix: pre-send AEC output measures the filter, not silence from the gate.
@@ -58,13 +58,14 @@ public sealed partial class AudioSetup
             double score=positive<30||negative<50||recall<.35||falseRate>.05?double.NegativeInfinity:recall-3*falseRate-loss*.001-lookahead*.0005;
             return (score,recall,falseRate,loss,positive,negative);
         }
-        // Bounded search: tune sensitivity with current default lookahead, then compare three actual delays.
-        float chosen=.5f;int look=800;double best=double.NegativeInfinity;string details="";
-        int initialLook=autoTune?800:configuredLookahead;
-        foreach(float sensitivity in autoTune?new[]{.25f,.40f,.55f,.70f,.85f}:new[]{configuredSensitivity}){var r=Score(sensitivity,initialLook);evalLog.AppendLine($"VAD {sensitivity:F2}, lookahead {initialLook}: retained {r.recall:P0}, echo leakage {r.falseRate:P0}, onset loss {r.onsetLoss} ms");if(r.score>best){best=r.score;chosen=sensitivity;}}
+        // Tune VAD at the configured delay; never overwrite an explicit lookahead setting.
+        float chosen=configuredSensitivity;int look=configuredLookahead;double best=double.NegativeInfinity;string details="";
+        foreach(float sensitivity in autoTune?new[]{.25f,.40f,.55f,.70f,.85f}:new[]{configuredSensitivity}){
+            var r=Score(sensitivity,look);
+            evalLog.AppendLine($"VAD {sensitivity:F2}, lookahead {look}: retained {r.recall:P0}, echo leakage {r.falseRate:P0}, onset loss {r.onsetLoss} ms");
+            if(r.score>best){best=r.score;chosen=sensitivity;details=$"最終PCMの発話保持 {r.recall:P0} / エコー漏れ {r.falseRate:P0} / 冒頭欠落 {r.onsetLoss} ms（合成評価）";}
+        }
         if(double.IsNegativeInfinity(best)){echo.EvaluationReport=evalLog.ToString();throw new InvalidOperationException("最終送信音声の安全な設定を見つけられませんでした．同時発話の測定条件を確認してください．");}
-        best=double.NegativeInfinity;
-        foreach(int ms in autoTune?new[]{80,300,800}:new[]{configuredLookahead}){var r=Score(chosen,ms);evalLog.AppendLine($"VAD {chosen:F2}, lookahead {ms}: retained {r.recall:P0}, echo leakage {r.falseRate:P0}, onset loss {r.onsetLoss} ms");if(r.score>best){best=r.score;look=ms;details=$"最終PCMの発話保持 {r.recall:P0} / エコー漏れ {r.falseRate:P0} / 冒頭欠落 {r.onsetLoss} ms（合成評価）";}}
         learned.SetupVadSensitivity=chosen;learned.SetupLookaheadMs=look;
         int CheckActual(AudioSetupTake take,int from,int to){var replay=new AudioSetupReplay(learned,nearVad,hold);int hits=0,delay=look*24;for(int i=0;i+Frame<=take.Count+delay;i+=Frame){ct.ThrowIfCancellationRequested();var pcm=replay.Feed(take.Mic,take.Ref,take.Count,i,Playback(take,i));int source=i-delay;if(source>=from&&source+Frame<=to&&AudioSetupReplay.Power(pcm)>Math.Max(noise*4,voice*.006))hits++;}return hits;}
         int actualHits=CheckActual(t[3],3*Rate,Math.Min(t[3].Count,9*Rate));

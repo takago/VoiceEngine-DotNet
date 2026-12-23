@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
 using MotionAI.DotNet.UChat;
 
 namespace VoiceEngine.Tester;
@@ -10,6 +12,23 @@ public sealed partial class TesterWindow
     static readonly string[] WaveNames={"MIC マイク入力","REF 再生参照","AEC エコー除去後","OUT 最終ローカルPCM"};
     readonly TextBlock[] waveLabels=WaveNames.Select(Label).ToArray();
     readonly TextBlock timeAxis=Label(""),activeTuning=Label("実行中の設定：未取得"),eventText=Label("");
+    // Bounded by the fixed-height row in MonitorPanel; text must never resize the wave rows.
+    readonly ScrollViewer dialogScroll=new(){VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+    bool dialogFollowQueued;
+    double DialogBottomGap()=>Math.Max(0,dialogScroll.Extent.Height-dialogScroll.Viewport.Height-dialogScroll.Offset.Y);
+    void UpdateDialog(string text)
+    {
+        if(dialog.Text==text)return;
+        bool follow=DialogBottomGap()<=12;
+        dialog.Text=text;
+        // Follow streaming text only when already reading the end. Defer until layout.
+        if(!follow||dialogFollowQueued)return;
+        dialogFollowQueued=true;
+        Dispatcher.UIThread.Post(()=>{
+            dialogFollowQueued=false;
+            if(tabs.SelectedIndex==0)dialogScroll.ScrollToEnd();
+        },DispatcherPriority.Background);
+    }
     TimeSpan cpuBefore;
     long cpuTick,workingSet,managedHeap;
     double cpuPercent;
@@ -45,7 +64,7 @@ public sealed partial class TesterWindow
                 activeTuning.Text="音声調整中：会話設定は未適用．";
             }else{
                 metrics.Text=$"AEC {(d.DelayLocked?"locked":"search")} | delay {(d.DelayLocked?$"{d.DelayMs:F1} ms":"—")} | ERLE {(d.ErleValid?$"{d.ErleDb:F1} dB（linear {d.LinearErleDb:F1}）":"—")} | VAD {f.VadConfidence:F2} | DTD {f.Aec.DoubleTalk} | echo {f.EchoDominant} | coherence {f.Coherence:F2}\n"+
-                    $"ローカル保護 {f.SendProtected} | 許可 {f.SendAllowed} | 確認 {f.SendConfirmed} | gain {f.Gain:F2} | REF欠落 {f.ReferenceMissing} samples（履歴全体，無再生も含む）";
+                    $"ローカル保護 {f.SendProtected} | 許可 {f.SendAllowed} | 確認 {f.SendConfirmed} | REF欠落 {f.ReferenceMissing} samples（履歴全体，無再生も含む）";
                 var times=snapshot.Frames.Where(x=>!x.SetupMode).Select(x=>x.FrameMs).OrderBy(x=>x).ToArray();
                 if(times.Length>0)metrics.Text+=$"\nCapture 平均 {times.Average():F2} / P95 {times[(int)Math.Ceiling(times.Length*.95)-1]:F2} / P99 {times[(int)Math.Ceiling(times.Length*.99)-1]:F2} / max {times[^1]:F2} ms | DSP最新 {d.ProcessingMs:F2} ms / 10 ms（Captureは波形計測を除く）";
                 activeTuning.Text=$"実効設定（最終取得フレーム）：感度 {f.Sensitivity:F2} | VAD {OnOff(f.VadEnabled)} | DTD停止設定 {OnOff(f.HoldOnDoubleTalk)} | ログ {OnOff(f.LogEvents)}\nLookahead {f.LookaheadMs} ms | プロファイル {f.ProfileVerified} | 係数固定 {f.CoefficientsProtected}．入力欄は変更候補です．";

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Layout;
 using MotionAI.DotNet.UChat;
 
 namespace VoiceEngine.Tester;
@@ -21,7 +22,25 @@ internal sealed class FlagsView : Control
     AudioMonitorSnapshot? snapshot;
     static readonly IBrush bg=new SolidColorBrush(Color.Parse("#14212B"));
     static readonly IBrush[] colors={Brushes.CornflowerBlue,Brushes.MediumSeaGreen,Brushes.Goldenrod,Brushes.Orchid};
-    public FlagsView(){Height=44;}
+    const double RowHeight=18;
+    public FlagsView(){Height=4*RowHeight;}
+    internal static Control CreateLegend()
+    {
+        var labels=new[]{"再生参照あり (Far)","近端発話候補 (VAD)","同時発話判定 (DTD)","ローカル送信許可"};
+        var tips=new[]{"AECが遠端の再生参照信号を活動中と判定した区間です．",
+            "Near-end VADがユーザ発話の候補と判定した区間です．確定ではありません．",
+            "DTDが同時発話と判定した区間です．",
+            "ローカルの送信判定が許可された区間です．実際のサーバ送信を示すものではありません．"};
+        var legend=new Grid{RowDefinitions=new RowDefinitions("*,*,*,*"),Height=4*RowHeight};
+        for(int i=0;i<labels.Length;i++){
+            var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6,VerticalAlignment=VerticalAlignment.Center};
+            row.Children.Add(new Border{Width=12,Height=10,Background=colors[i],VerticalAlignment=VerticalAlignment.Center});
+            row.Children.Add(new TextBlock{Text=labels[i],FontSize=12,VerticalAlignment=VerticalAlignment.Center});
+            ToolTip.SetTip(row,tips[i]);
+            Grid.SetRow(row,i);legend.Children.Add(row);
+        }
+        return legend;
+    }
     public void Update(AudioMonitorSnapshot? value){snapshot=value;InvalidateVisual();}
     public override void Render(DrawingContext ctx){base.Render(ctx);double w=Bounds.Width,h=Bounds.Height;ctx.FillRectangle(bg,new Rect(0,0,w,h));var snap=snapshot;if(snap==null||snap.Frames.Length==0)return;var f=snap.Frames;double span=snap.EndTimestamp-snap.StartTimestamp;
         for(int i=0;i<f.Length;i++){var s=f[i];for(int j=0;j<4;j++){bool active=j==0?s.Aec.FarEndActive:j==1?s.VadCandidate:j==2?s.Aec.DoubleTalk:s.SendAllowed&&!s.SetupMode;if(active){double left=Math.Max(0,(s.Timestamp-snap.StartTimestamp)*w/span),right=Math.Min(w,(s.Timestamp+240-snap.StartTimestamp)*w/span);if(right>left)ctx.FillRectangle(colors[j],new Rect(left,j*h/4,right-left,h/4-1));}}}}
