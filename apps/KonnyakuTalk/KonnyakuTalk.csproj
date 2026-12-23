@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0-android</TargetFramework><SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <ApplicationId>jp.takago.voiceengine.interpreter</ApplicationId><ApplicationTitle>KonnyakuTalk</ApplicationTitle><ApplicationVersion>7</ApplicationVersion><ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion><Version>0.3.0</Version><IsPackable>false</IsPackable><AndroidPackageFormats>apk</AndroidPackageFormats><AndroidUseAapt2>true</AndroidUseAapt2>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="Avalonia" Version="11.3.20"/><PackageReference Include="Avalonia.Android" Version="11.3.20"/><PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.20"/><ProjectReference Include="../../adapters/Android/VoiceEngine.Android.csproj"/></ItemGroup>
+  <PropertyGroup><EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk><AndroidEnableFastDeployment>false</AndroidEnableFastDeployment></PropertyGroup>
+  <Target Name="RequireInterpreterFonts" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('Assets/Fonts/NotoSansCJKjp-Regular.otf') Or !Exists('Assets/Fonts/NotoSansCJKjp-Bold.otf') Or !Exists('Assets/Fonts/LICENSE.txt')" Text="Run make interpreter-fonts before building KonnyakuTalk." />
+  </Target>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/Fonts/*.otf" />
+    <AvaloniaResource Include="Assets/Fonts/LICENSE.txt" />
+  </ItemGroup>
+  <ItemGroup><PackageReference Include="NLayer" Version="3.1.1" /></ItemGroup>
+</Project>

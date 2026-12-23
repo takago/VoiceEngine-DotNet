@@ -174,6 +174,32 @@ for(int i=0;i<4;i++){
 using(var neverStarted=new UChatEngine(s)){neverStarted.Dispose();Need(!neverStarted.Connected&&!neverStarted.Busy,"dispose before connect");}
 Console.WriteLine("UChat repeated session lifecycle PASS");
 
+// Opt-in session text responses do not affect the default audio session.
+var interpreterSocket=new FakeSocket();
+var interpreterSettings=s.WithAudioMode(UChatAudioMode.HalfDuplex);
+interpreterSettings.TextOnlyOutput=true;interpreterSettings.HoldMicrophoneForTextResponse=true;
+interpreterSettings.TranscriptionLanguage="";
+using(var interpreter=new UChatEngine(interpreterSettings,(_,_,_,_)=>Task.FromResult<WebSocket>(interpreterSocket)))
+{
+    var opening=interpreter.ConnectAsync();var session=(await interpreterSocket.ReadEvent("session.update")).GetProperty("session");
+    Need(session.GetProperty("output_modalities")[0].GetString()=="text","text session modality");
+    Need(!session.GetProperty("audio").TryGetProperty("output",out _),"text session must not configure audio output");
+    Need(session.GetProperty("audio").GetProperty("input").GetProperty("transcription").GetProperty("language").GetString()=="","STT auto language");
+    Need(session.GetProperty("tool_choice").GetString()=="none","text interpreter tools disabled");
+    interpreterSocket.Push("{\"type\":\"session.updated\"}");await opening.WaitAsync(TimeSpan.FromSeconds(5));
+    Need(interpreter.TrySendRawPcm(new byte[960]),"capture admitted while idle");await interpreterSocket.Expect("input_audio_buffer.append");
+    interpreterSocket.Push("""{"type":"response.created","response":{"id":"interpret1","output_modalities":["text"]}}""");
+    Need(SpinWait.SpinUntil(()=>interpreter.MicMuted,TimeSpan.FromSeconds(5)),"hold capture for text response");
+    Need(!interpreter.TrySendRawPcm(new byte[960]),"capture withheld during text response");
+    interpreterSocket.Push("""{"type":"response.output_text.delta","response_id":"interpret1","delta":"Hello"}""");
+    interpreterSocket.Push("""{"type":"response.done","response":{"id":"interpret1","status":"completed","output":[]}}""");
+    Need(SpinWait.SpinUntil(()=>interpreter.ResponseSnapshot.Completed,TimeSpan.FromSeconds(5)),"text response completed");
+    Need(interpreter.ResponseSnapshot.Text=="Hello"&&interpreter.MicMuted,"external playback owns capture hold");
+    interpreter.MicMuted=false;Need(interpreter.TrySendRawPcm(new byte[960]),"capture resumed");await interpreterSocket.Expect("input_audio_buffer.append");
+    interpreter.Dispose();await interpreter.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+}
+Console.WriteLine("UChat opt-in interpreter text session PASS");
+
 sealed class FakeSocket:WebSocket
 {
     readonly Channel<byte[]> rx=Channel.CreateUnbounded<byte[]>(),tx=Channel.CreateUnbounded<byte[]>();WebSocketState state=WebSocketState.Open;

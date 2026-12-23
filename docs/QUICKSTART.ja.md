@@ -1,4 +1,4 @@
-# VoiceEngine API利用例（v0.2.4）
+# VoiceEngine API利用例（v0.3.0）
 
 [English](QUICKSTART.md) · [トップへ](../README.ja.md)
 
@@ -13,11 +13,11 @@ mkdir VoiceEngineDemo
 cd VoiceEngineDemo
 ~/.dotnet/dotnet new console --framework net10.0
 mkdir -p packages
-gh release download v0.2.4 --repo takago/VoiceEngine-DotNet \
-  --pattern 'VoiceEngine.Core.0.2.4.nupkg' \
-  --pattern 'VoiceEngine.StereoKit.0.2.4.nupkg' \
+gh release download v0.3.0 --repo takago/VoiceEngine-DotNet \
+  --pattern 'VoiceEngine.Core.0.3.0.nupkg' \
+  --pattern 'VoiceEngine.StereoKit.0.3.0.nupkg' \
   --dir packages
-~/.dotnet/dotnet add package VoiceEngine.Core --version 0.2.4 --no-restore
+~/.dotnet/dotnet add package VoiceEngine.Core --version 0.3.0 --no-restore
 ~/.dotnet/dotnet restore --source "$PWD/packages" \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -26,7 +26,7 @@ gh release download v0.2.4 --repo takago/VoiceEngine-DotNet \
 
 ## Unity
 
-1. Unity 6000以降で Package Manager → Add package from git URL を選び，`https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4` を入力します．
+1. Unity 6000以降で Package Manager → Add package from git URL を選び，`https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.0` を入力します．
 2. シーンに空のGameObjectを作り，AudioSourceと以下の `VoiceChat.cs` を追加します．このAudioSourceはVoiceEngine専用にします．
 3. [settings.example.json](../settings.example.json) を `Application.persistentDataPath` の `voiceengine-settings.json` として保存し，URL・モデル・キー・必要な音声名を編集します．ファイルがなければPlay時にConsoleに保存先が出ます．最初は `Client_Internal_Param.audioMode` を `halfDuplex` にします．
 4. Playして話しかけます．停止すると音声デバイスと接続が破棄されます．UIが必要なら `SendText` / `Interrupt` をボタン等から呼び出せます．
@@ -105,7 +105,7 @@ public sealed class VoiceChat : MonoBehaviour
 上のNuGet取得手順に加えて，既存のStereoKitプロジェクトへアダプターを追加します．
 
 ```bash
-~/.dotnet/dotnet add package VoiceEngine.StereoKit --version 0.2.4 --no-restore
+~/.dotnet/dotnet add package VoiceEngine.StereoKit --version 0.3.0 --no-restore
 ~/.dotnet/dotnet restore --source "$PWD/packages" \
   --source https://api.nuget.org/v3/index.json
 ```

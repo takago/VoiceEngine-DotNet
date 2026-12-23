@@ -17,3 +17,7 @@ Tools are executed only after a completed response, using `call_id` for at-most-
 ## Test status
 
 `make test` includes UChatSmoke (PCM and fake WebSocket events). This is not a substitute for Gateway interoperability, microphone and headset tests. MotionAI hosts the avatar integration; see its repository for integration tests.
+
+## Opt-in text response sessions (v0.3.0)
+
+Set `UChatSettings.TextOnlyOutput=true` before creating `UChatEngine` for audio input and text responses. These runtime flags are not serialized. `HoldMicrophoneForTextResponse=true` holds microphone admission when a response starts; the application must release `MicMuted` after handling the result and any external playback. `TrySendRawPcm` reports admission for already-processed capture; it bypasses managed AEC and must not replace `SendCapturedPcm` for ordinary AEC clients. Existing defaults are unchanged.

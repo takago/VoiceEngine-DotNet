@@ -1,4 +1,4 @@
-# VoiceEngine API quick start (v0.2.4)
+# VoiceEngine API quick start (v0.3.0)
 
 [日本語](QUICKSTART.ja.md) · [Home](../README.md)
 
@@ -13,11 +13,11 @@ mkdir VoiceEngineDemo
 cd VoiceEngineDemo
 ~/.dotnet/dotnet new console --framework net10.0
 mkdir -p packages
-gh release download v0.2.4 --repo takago/VoiceEngine-DotNet \
-  --pattern 'VoiceEngine.Core.0.2.4.nupkg' \
-  --pattern 'VoiceEngine.StereoKit.0.2.4.nupkg' \
+gh release download v0.3.0 --repo takago/VoiceEngine-DotNet \
+  --pattern 'VoiceEngine.Core.0.3.0.nupkg' \
+  --pattern 'VoiceEngine.StereoKit.0.3.0.nupkg' \
   --dir packages
-~/.dotnet/dotnet add package VoiceEngine.Core --version 0.2.4 --no-restore
+~/.dotnet/dotnet add package VoiceEngine.Core --version 0.3.0 --no-restore
 ~/.dotnet/dotnet restore --source "$PWD/packages" \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -26,7 +26,7 @@ Paste the offline DSP example below into `Program.cs` and run `~/.dotnet/dotnet 
 
 ## Unity
 
-1. In Unity 6000 or newer, open Package Manager → Add package from git URL and enter `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4`.
+1. In Unity 6000 or newer, open Package Manager → Add package from git URL and enter `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.0`.
 2. Create an empty GameObject with an AudioSource and the following `VoiceChat.cs`. Reserve the AudioSource for VoiceEngine.
 3. Copy [settings.example.json](../settings.example.json) to `voiceengine-settings.json` under `Application.persistentDataPath`, then edit the URL, model, API key and voice if required. If missing, the Console prints the path when you press Play. Set `Client_Internal_Param.audioMode` to `halfDuplex` for the first test.
 4. Press Play and speak. Stopping Play disposes the audio device and session. Bind `SendText` / `Interrupt` to your own UI if desired.
@@ -105,7 +105,7 @@ This example is for local Unity Editor development. Do not put API keys in sourc
 After downloading the packages above, add the adapter to an existing StereoKit project:
 
 ```bash
-~/.dotnet/dotnet add package VoiceEngine.StereoKit --version 0.2.4 --no-restore
+~/.dotnet/dotnet add package VoiceEngine.StereoKit --version 0.3.0 --no-restore
 ~/.dotnet/dotnet restore --source "$PWD/packages" \
   --source https://api.nuget.org/v3/index.json
 ```

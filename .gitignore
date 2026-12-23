@@ -71,3 +71,10 @@ settings.local.json.*.tmp
 
 # Original synthesized UI notification (not a diagnostic recording).
 !/apps/VoiceEngine.Chat/Resources/raw/chat_pop.wav
+
+# KonnyakuTalk local settings and fetched fonts
+/interpreter-tts.json
+/interpreter-options.json
+/interpreter-volumes.json
+/apps/KonnyakuTalk/Assets/Fonts/
+!/tests/InterpreterSmoke/tone.mp3

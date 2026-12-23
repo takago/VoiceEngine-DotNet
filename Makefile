@@ -1,7 +1,7 @@
 include mk/dotnet.mk
 CORE := src/VoiceEngine.Core/VoiceEngine.Core.csproj
 STEREO := adapters/StereoKit/VoiceEngine.StereoKit.csproj
-TESTS := AecSmoke AudioParity UChatSmoke VoiceSmoke TesterSmoke ChatMediaSmoke ReplaySmoke
+TESTS := AecSmoke AudioParity UChatSmoke VoiceSmoke TesterSmoke ChatMediaSmoke ReplaySmoke InterpreterSmoke
 .PHONY: build test test-aec test-audio-parity stereokit pack audit clean help
 build: sdk-check
 	"$(DOTNET)" build "$(CORE)" -c "$(CONFIGURATION)"
@@ -21,7 +21,7 @@ audit:
 clean: sdk-check
 	"$(DOTNET)" clean VoiceEngine-DotNet.slnx -c "$(CONFIGURATION)"
 help:
-	@echo 'make build | test | test-aec | test-audio-parity | stereokit | audit | pack | unity | unity-pack | unity-check | verify-dist'
+	@echo 'make build | test | test-aec | test-audio-parity | stereokit | audit | pack | unity | unity-pack | unity-check | verify-dist | interpreter-apk | install-interpreter-apk'
 
 .PHONY: unity unity-pack unity-check verify-dist
 unity: sdk-check
@@ -34,3 +34,5 @@ verify-dist: sdk-check
 	python3 tools/verify_distribution.py
 
 include mk/tester.mk
+
+include mk/interpreter.mk

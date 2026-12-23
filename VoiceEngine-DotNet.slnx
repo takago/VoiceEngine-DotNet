@@ -10,4 +10,5 @@
   <Project Path="tests/TesterSmoke/TesterSmoke.csproj" />
   <Project Path="tests/ChatMediaSmoke/ChatMediaSmoke.csproj" />
   <Project Path="tests/ReplaySmoke/ReplaySmoke.csproj" />
+  <Project Path="tests/InterpreterSmoke/InterpreterSmoke.csproj" />
 </Solution>

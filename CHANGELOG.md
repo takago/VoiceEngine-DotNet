@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0 (development prerelease)
+
+- Add KonnyakuTalk 0.1.0, an experimental Android Japanese/English interpreter.
+- Opt-in Realtime text-only responses, raw microphone admission API and Android capture callback; existing audio-mode defaults unchanged.
+- Separate TTS, MP3/WAV, optional SSE/WAV streaming, per-language volume, input buffering, VAD controls, native AEC and independent diagnostics.
+- Preserve Android application ID and existing settings from Interpreter previews.
+- NLayer and fetched Noto Sans fonts are confined to KonnyakuTalk; Core and Unity dependency boundaries are unchanged.
+- Device and backend interoperability still require verification.
+
 ## v0.2.4 (development prerelease)
 
 - Integrate C: no automatic post-AEC gain, near-evidence send policy, 200 ms default lookahead.

@@ -1,12 +1,12 @@
-# VoiceEngine-DotNet v0.2.4 — development prerelease
+# VoiceEngine-DotNet v0.3.0 — development prerelease
 
-- Remove automatic post-AEC amplification; use continuous near-end evidence in the existing send decision.
-- Default onset lookahead: 200 ms; explicit settings take precedence over stored lookahead. Default near-end VAD sensitivity: 0.50; valid device-specific profiles remain usable. FIR length, DTD, fixed coefficients and onset recovery are retained.
-- Tester: clearer calibration result comparison, simpler session lifecycle, stable waveform area with scrolling conversation, and aligned color legends for Far, near VAD, DTD and local send.
-- Add deterministic replay and seven synthetic stress scenarios. Synthetic frame metrics are not speech recognition accuracy or a guarantee of real-world echo rejection.
+- New Android application: **KonnyakuTalk 0.1.0** (Japanese/English face-to-face interpreter).
+- Realtime audio input/text output, configurable Irodori and Kokoro TTS, MP3/WAV playback, optional SSE/WAV streaming, separate language volume, adjustable server VAD, native Android AEC, input buffering and diagnostics.
+- Existing Chat, Basic Chat, Tester, Unity and StereoKit retain their existing behavior and dependency boundaries. Core adds opt-in text-only mode and microphone admission; Android adds an optional capture callback.
+- KonnyakuTalk retains `jp.takago.voiceengine.interpreter` for upgrades from previews. Local settings and credentials are not included.
 
-**Compatibility:** low-level `AecSendGuard` gain API removed; direct callers must update and rebuild. Existing UChat settings and audio profiles remain readable. Recalibration is recommended if the device or room changes; low microphone levels may require OS/device adjustment.
+Experimental: buffered audio can still be dropped; capture during playback and streaming are disabled by default. Gateway, STT, TTS and actual Android devices require verification. TLS verification is enabled by default; disabling it is for trusted development only.
 
-Unity UPM: `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4`. Do not combine with MotionAI packages that embed VoiceEngine. Full duplex / double talk remain experimental. Unity Editor, Quest/IL2CPP, Android device runtime, Windows and direct OpenAI interoperability require separate verification. Android APKs are not attached. NuGet packages are GitHub release assets, not a NuGet.org publication.
+Unity UPM: `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.0`. Do not combine with MotionAI packages embedding VoiceEngine. Android APKs are not attached; build locally. NuGet packages are GitHub release assets, not NuGet.org publication.
 
-日本語：[README.ja.md](https://github.com/takago/VoiceEngine-DotNet/blob/v0.2.4/README.ja.md)．
+[日本語README](https://github.com/takago/VoiceEngine-DotNet/blob/v0.3.0/README.ja.md) · [KonnyakuTalk guide](https://github.com/takago/VoiceEngine-DotNet/blob/v0.3.0/docs/KONNYAKUTALK.ja.md)

@@ -53,6 +53,9 @@ public sealed class ClientInternalParameters
 [JsonConverter(typeof(UChatSettingsConverter))]
 public sealed class UChatSettings
 {
+    // Opt-in runtime flags; existing clients and serialized settings remain unchanged.
+    public bool TextOnlyOutput { get; set; }
+    public bool HoldMicrophoneForTextResponse { get; set; }
     public RealtimeApiParameters RealtimeAPI { get; set; } = new();
     public ClientInternalParameters ClientInternal { get; set; } = new();
     // Compatibility accessors for existing SDK callers. JSON is handled by the converter.
@@ -114,6 +117,8 @@ public sealed class UChatSettings
         var format = new { type="audio/pcm", rate=24000 };
         var output = new Dictionary<string,object> { ["format"]=format };
         if (!string.IsNullOrWhiteSpace(Voice)) output["voice"]=Voice;
+        if (TextOnlyOutput)
+            return new { type="session.update", session=new { type="realtime", instructions, output_modalities=new[]{"text"}, audio=new { input=new { format, transcription, turn_detection=vad } }, tools=Array.Empty<object>(), tool_choice="none" } };
         return new { type="session.update", session=new { type="realtime", instructions, output_modalities=new[]{"audio"}, audio=new { input=new { format, transcription, turn_detection=vad }, output }, tools=tools.ToArray(), tool_choice="auto" } };
     }
 }

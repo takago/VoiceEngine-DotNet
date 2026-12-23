@@ -10,6 +10,7 @@ public sealed class AndroidAudio : IDisposable
 {
     readonly UChatEngine chat;
     readonly bool nativeAec;
+    readonly Action<byte[]>? captureSink;
     AudioRecord? capture;
     AudioTrack? render;
     AcousticEchoCanceler? effect;
@@ -50,7 +51,8 @@ public sealed class AndroidAudio : IDisposable
     public string Fault=>fault;
     public float MicLevel {get;private set;}
     public string Description {get;private set;}="";
-    public AndroidAudio(UChatEngine engine,bool useNativeAec){chat=engine;nativeAec=useNativeAec;}
+    public AndroidAudio(UChatEngine engine,bool useNativeAec):this(engine,useNativeAec,null){}
+    public AndroidAudio(UChatEngine engine,bool useNativeAec,Action<byte[]>? captureSink){chat=engine;nativeAec=useNativeAec;this.captureSink=captureSink;}
     public void Start()
     {
         if(disposed||capture!=null)throw new InvalidOperationException("Create a fresh Android audio adapter");
@@ -76,9 +78,9 @@ public sealed class AndroidAudio : IDisposable
     }
     void CaptureLoop()
     {
-        try{var rec=capture!;var raw=new short[rate/50];var samples=new float[raw.Length];var encoder=new VoicePcmEncoder(rate,1,24000);Action<byte[]> send=chat.SendCapturedPcm;
+        try{var rec=capture!;var raw=new short[rate/50];var samples=new float[raw.Length];var encoder=new VoicePcmEncoder(rate,1,24000);Action<byte[]> send=captureSink??chat.SendCapturedPcm;
             while(!stopping){int n=rec.Read(raw,0,raw.Length);if(n<=0){if(stopping)return;throw new IOException("AudioRecord read failed");}double power=0;for(int i=0;i<n;i++){samples[i]=raw[i]/32768f;power+=samples[i]*samples[i];}MicLevel=(float)Math.Sqrt(power/n);
-                chat.AudioProcessing.BeginCapture(UChatAudioProcessor.NowSamples-(long)n*24000/rate-encoder.PendingSamples);encoder.Feed(samples,0,n,send);}
+                if(captureSink==null)chat.AudioProcessing.BeginCapture(UChatAudioProcessor.NowSamples-(long)n*24000/rate-encoder.PendingSamples);encoder.Feed(samples,0,n,send);}
         }catch(Exception ex){if(!stopping)fault=ex.GetType().Name+": microphone failed";}
     }
     void RenderLoop()

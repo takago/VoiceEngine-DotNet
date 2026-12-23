@@ -1,0 +1,14 @@
+{
+  "ja": {
+    "url": "https://YOUR-GATEWAY/v1/audio/speech",
+    "model": "irodori-tts",
+    "voice": "YOUR-JAPANESE-VOICE",
+    "apiKey": ""
+  },
+  "en": {
+    "url": "https://YOUR-GATEWAY/v1/audio/speech",
+    "model": "kokoro",
+    "voice": "YOUR-ENGLISH-VOICE",
+    "apiKey": ""
+  }
+}
