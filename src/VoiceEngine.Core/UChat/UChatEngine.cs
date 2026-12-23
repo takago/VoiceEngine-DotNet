@@ -109,7 +109,7 @@ public sealed class UChatEngine : IDisposable
     // A callback may complete after Audio.Clear(). Do not resurrect playback from that old epoch.
     public void MarkAudioDelivered(int samples,double deviceLatencySeconds,int readEpoch)=>MarkAudioDeliveredCore(samples,deviceLatencySeconds,readEpoch);
     void MarkAudioDeliveredCore(int samples,double deviceLatencySeconds,int? readEpoch)
-    {if(samples<=0)return;lock(gate){if(readEpoch.HasValue&&readEpoch.Value!=Audio.Epoch)return;if(disposed||life.IsCancellationRequested)return;if(playback.Delivered(samples,deviceLatencySeconds,clock.Elapsed.TotalSeconds,AudioProcessing.ProfileLoadFailed)&&(AudioProcessing.EventLogging||AudioProcessing.TraceEnabled))Interlocked.Exchange(ref pendingRenderStart,UChatAudioProcessor.NowSamples);}}
+    {if(samples<=0)return;lock(gate){if(readEpoch.HasValue&&readEpoch.Value!=Audio.Epoch)return;if(disposed||life.IsCancellationRequested)return;if(playback.Delivered(samples,deviceLatencySeconds,clock.Elapsed.TotalSeconds,AudioProcessing.ProfileLoadFailed)&&(AudioProcessing.EventLogging||AudioProcessing.TraceEnabled||AudioProcessing.Monitor!=null))Interlocked.Exchange(ref pendingRenderStart,UChatAudioProcessor.NowSamples);}}
     void ClearPlayback(){Audio.Clear();playback.Reset();Interlocked.Exchange(ref pendingRenderStart,0);}
     public void Interrupt()
     {
@@ -155,7 +155,7 @@ public sealed class UChatEngine : IDisposable
         lock(gate){if(disposed||life.IsCancellationRequested)return;string type=Text(e,"type"),id=Text(e,"response_id");if(type=="session.updated"){status="Ready";ready.TrySetResult(true);return;}
             if(type=="error"){status="Realtime error";if(!Connected)throw new IOException("Realtime session rejected");if(touchRequest.Length>0&&e.TryGetProperty("error",out var err)&&(Text(err,"event_id")==touchRequest||Text(err,"event_id").Length==0)){touchRequest="";awaitingResponse=false;status="Touch speech rejected";}return;}
             if(type=="input_audio_buffer.speech_started"){AudioProcessing.LogEvent("Gateway speech_started");if(!settings.HalfDuplex&&!settings.GatewayExtensions){CancelLocal();assistant="";}else observation.Boundary();responseAudio=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
-            if(type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
+            if(type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){AudioProcessing.LogEvent(type=="input_audio_buffer.speech_stopped"?"Gateway speech_stopped":"Gateway input committed");inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
             if(type=="input_audio_buffer.cleared"||type=="conversation.item.input_audio_transcription.failed"){inputActive=false;return;}
             if(type=="conversation.item.input_audio_transcription.completed"){AudioProcessing.LogEvent("Gateway transcription completed");inputActive=false;string t=Text(e,"transcript");if(t.Trim().Length>0){if(settings.GatewayExtensions&&!settings.HalfDuplex&&(busy||toolRunning||PlaybackActive))CancelLocal();transcript=t;rounds=0;}return;}
             if(type=="response.created"&&e.TryGetProperty("response",out var created)){

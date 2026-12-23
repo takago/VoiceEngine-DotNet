@@ -1,5 +1,11 @@
 # v0.2.2 (development prerelease)
 
+## v0.2.4-dev1 (development)
+
+- Timestamp-based Tester waveforms, gap indicators, per-frame RMS/peak, effective tuning, memory and bounded event histories.
+- Regression coverage for telemetry, gaps, backward reanchors, PCM parity and existing reference-missing CSV fields.
+- No DSP/default or platform adapter audio changes. Runtime/build verification required.
+
 ## v0.2.3 (development)
 
 - Expose existing Unity microphone capture and bounded PCM frame queue APIs for independent UPM consumers.

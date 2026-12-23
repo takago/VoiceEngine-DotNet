@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-> v0.2.3 開発版：Unityマイク収録とPCMフレームキューの既存APIを公開する．MotionAI v0.9.14は独立UPMを参照する．従来の同梱型MotionAI UPM（v0.9.13以前）とは併用しない．DSP・既定値は変更しない．
+> v0.2.4-dev1：Testerの計測機能を改善する開発版．DSPと既定値は維持する．[開発ノート](docs/TESTER-v024-dev1.ja.md) を参照．下記の公開UPMタグはv0.2.3のまま．
 
 [English](README.md)
 

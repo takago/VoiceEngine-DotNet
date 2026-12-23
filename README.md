@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-> v0.2.3 development: expose the existing Unity microphone capture and PCM frame queue APIs. MotionAI v0.9.14 uses the separate UPM. Do not combine it with older MotionAI packages embedding VoiceEngine. DSP and defaults are unchanged.
+> v0.2.4-dev1: Tester telemetry improvements; unchanged DSP and defaults. See [development notes](docs/TESTER-v024-dev1.ja.md). Use local development packages; the published UPM tag below remains v0.2.3.
 
 [日本語](README.ja.md)
 

@@ -1,12 +1,3 @@
-Development prerelease focused on refactoring Android VoiceEngine Chat and shared Basic Chat components.
+# v0.2.4-dev1 (local development candidate, not published)
 
-- Separate chat presentation, settings, theme, keyboard and media actions.
-- Share history and local settings, isolate external media access, reduce unnecessary redraws and improve image/emoji lifecycle handling.
-- Add history and media policy regression coverage. Existing chat features and settings formats are retained.
-- No Core DSP, default, protocol or app identity changes. Desktop Tester remains available.
-
-Full duplex/double talk remain experimental. Standalone Unity Editor, Quest/IL2CPP, Windows and direct OpenAI interoperability require separate validation. SVG and in-app media playback remain unsupported. Image certificate exceptions are opt-in and origin-scoped; prefer valid TLS certificates.
-
-Unity: https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.2
-
-NuGet and UPM artifacts are attached; Android APKs are built and retained locally for device verification, not published as debug-signed binaries.
+Tester telemetry and diagnostics: timestamp-aware waveform and flags, gaps, RMS/peak, current tuning, process memory, and bounded transport/control event histories. DSP algorithms, defaults, calibration policy and audio transport behavior are unchanged. Tests extend telemetry, PCM parity and existing diagnostic CSV coverage. Android app IDs and standalone package identities are retained; version is prerelease `0.2.4-dev1`. Local builds and runtime verification are required. Do not publish debug-signed APKs or private settings/recordings. No new UPM tag is published.

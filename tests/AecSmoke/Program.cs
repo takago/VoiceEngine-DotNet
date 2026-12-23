@@ -324,13 +324,30 @@ try{
         string finalWav=Directory.GetFiles(Path.Combine(temp,"traces"),"*-out.wav").Single();
         Need(File.ReadAllBytes(finalWav).Skip(44).SequenceEqual(recordedPcm),"diagnostic final WAV differs from local PCM");
         var trace=new AecWaveTrace(temp,"ring-test");var signal=new float[frame];var zero=new float[frame];
-        for(int f=0;f<6002;f++){Array.Fill(signal,f/32768f);trace.Add(signal,zero,0,zero,zero,f*frame,false,default,0,0,false,true,1);}
+        for(int f=0;f<6002;f++){Array.Fill(signal,f/32768f);trace.Add(signal,zero,0,zero,zero,f*frame,false,default,0,0,false,true,1,referenceMissing:f%241);}
         trace.Flush();Need(Directory.GetFiles(temp,"*.wav").Length==0,"rolling trace auto-saved");trace.Flush(true);
         string[] wavs=Directory.GetFiles(temp,"*.wav");Need(wavs.Length==4&&wavs.All(x=>new FileInfo(x).Length==44+60L*rate*2),"rolling trace size");
         using var reader=new BinaryReader(File.OpenRead(wavs.Single(x=>x.EndsWith("-mic.wav"))));reader.BaseStream.Position=44;Need(reader.ReadInt16()==2,"ring oldest frame");reader.BaseStream.Position=reader.BaseStream.Length-2;Need(reader.ReadInt16()==6001,"ring newest frame");
         Need(File.ReadLines(Directory.GetFiles(temp,"*-frames.csv").Single()).Count()==6001,"ring frame metadata");
+        var rows=File.ReadAllLines(Directory.GetFiles(temp,"*-frames.csv").Single());
+        Need(rows[1].Split(',')[10]=="2"&&rows[^1].Split(',')[10]==(6001%241).ToString(System.Globalization.CultureInfo.InvariantCulture),"trace reference missing sample count");
         Console.WriteLine("Audio setup/live PCM parity and opt-in rolling trace PASS");
     }finally{Directory.Delete(temp,true);}
+}
+
+// Bounded transport/control telemetry: counters remain independent of history capacity.
+{
+    var monitor=new AudioMonitor();
+    monitor.NoteEvent("Gateway speech_started",100);
+    for(int i=0;i<1030;i++)monitor.Transport("queue_append",i*240L,i*240L,480);
+    monitor.Transport("websocket_send_completed",300000,240,480);
+    monitor.Transport("capture_withheld",300240,480,480);
+    monitor.Transport("queue_drop",300480,720,480);
+    monitor.Transport("queue_clear",300720,960,480);
+    Need(monitor.QueuedChunks==1030&&monitor.SentChunks==1&&monitor.WithheldChunks==1&&monitor.DroppedChunks==1&&monitor.ClearedChunks==1,"transport counter parity");
+    var entries=monitor.RecentEvents(1024,true);
+    Need(entries.Length==1024&&entries[0].Timestamp==10*240L&&entries[^1].Name=="queue_clear"&&entries[^1].CaptureStart==960,"transport history bounds and capture timestamp");
+    Need(monitor.RecentEvents().Single().Name=="Gateway speech_started","transport must not evict control event");
 }
 
 // Timing boundaries, overlapping render segments, and old callback rejection.

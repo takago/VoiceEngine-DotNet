@@ -26,7 +26,7 @@ public sealed class UChatAudioProcessor
     internal void RequestReplayLookahead(int ms){if(!AudioProcessingDefaults.ValidLookahead(ms))throw new ArgumentOutOfRangeException(nameof(ms));replayLookahead=ms;}
     void ApplyPendingTuning(){
         var tuning=Interlocked.Exchange(ref pendingTuning,null);
-        if(tuning!=null&&filter!=null){filter.NearEndVadSensitivity=tuning.VadSensitivity;filter.NearEndVadEnabled=tuning.VadEnabled;filter.HoldAdaptationOnDoubleTalk=tuning.HoldOnDoubleTalk;EventLogging=tuning.LogEvents;}
+        if(tuning!=null&&filter!=null){filter.NearEndVadSensitivity=tuning.VadSensitivity;filter.NearEndVadEnabled=tuning.VadEnabled;filter.HoldAdaptationOnDoubleTalk=tuning.HoldOnDoubleTalk;EventLogging=tuning.LogEvents;Monitor?.NoteEvent("live_tuning_applied",captureNext);trace?.Note("live_tuning_applied",captureNext);}
         if(replayLookahead>=0&&pipeline!=null){pipeline.SetLookahead(replayLookahead);replayLookahead=-1;}
     }
     public string TimingSummary=>$"Timing: {render?.Summary}, capture reanchors {captureClock.Reanchors} | max capture jump {captureClock.MaxJumpMs:F1} ms | reference missing {missingReferenceSamples}/{referenceHistorySamples} samples (includes no playback)";
@@ -48,7 +48,7 @@ public sealed class UChatAudioProcessor
     public long RecoveredOnsetFrames=>pipeline?.RecoveredFrames??0;
     public bool TraceEnabled=>trace!=null;
     internal long? NextCaptureTimestamp=>captureNext==long.MinValue?null:captureNext;
-    internal void NoteTransport(string name,long? start,int samples){trace?.Note(name,NowSamples,start,samples);Monitor?.Transport(name);}
+    internal void NoteTransport(string name,long? start,int samples){var recording=trace;var monitor=Monitor;if(recording==null&&monitor==null)return;var now=NowSamples;recording?.Note(name,now,start,samples);monitor?.Transport(name,now,start,samples);}
     public bool LastSendAllowed=>pipeline?.SendAllowed??true;
     public bool LastSendProtected=>pipeline?.SendProtected??false;
     public bool LastSendConfirmed=>pipeline?.SendConfirmed??false;
@@ -56,7 +56,9 @@ public sealed class UChatAudioProcessor
     public double LastPredictedPower=>filter?.LastPredictedPower??0;
     public void RequestCaptureReset()=>Interlocked.Exchange(ref resetCaptureRequested,1);
     public bool EventLogging {get;set;}
-    public void LogEvent(string name,long? timestamp=null){trace?.Note(name,timestamp??NowSamples);if(EventLogging&&filter!=null)Console.WriteLine($"[AEC {(timestamp??NowSamples)/(double)Rate:F3}s] {name} | {RuntimeSummary} | {SendGuardSummary} | delay {Diagnostics.DelayMs:F1} ms / corr {filter.LastCorrelation:F2}");}
+    public void LogEvent(string name,long? timestamp=null){var now=timestamp??NowSamples;trace?.Note(name,now);
+        // Only fixed diagnostic event names are retained; never store transcripts or arbitrary server messages.
+        if(name=="Gateway speech_started"||name=="Gateway speech_stopped"||name=="Gateway input committed"||name=="Gateway transcription completed"||name=="local playback cancelled"||name=="TTS render start")Monitor?.NoteEvent(name,now);if(EventLogging&&filter!=null)Console.WriteLine($"[AEC {(timestamp??NowSamples)/(double)Rate:F3}s] {name} | {RuntimeSummary} | {SendGuardSummary} | delay {Diagnostics.DelayMs:F1} ms / corr {filter.LastCorrelation:F2}");}
     public bool ProfileLoadFailed=>setupLoadAttempted&&appliedProfile==null;
     public static string SetupProfilePath(string directory,string deviceKey)=>AudioProfileStore.PathFor(directory,deviceKey);
     /// <summary>Load the current setup profile without playing sound or starting a measurement.</summary>
@@ -114,7 +116,7 @@ public sealed class UChatAudioProcessor
         if(filter==null)return;
         if(captureClock.Begin(estimatedStart) is double jump){
             filter.RecheckTiming();pipeline!.ResetTransient();
-            trace?.Note("capture_reanchor",estimatedStart);
+            trace?.Note("capture_reanchor",estimatedStart);Monitor?.NoteEvent("capture_reanchor",estimatedStart);
             LogEvent($"Capture clock reanchor {jump:F1} ms",estimatedStart);
         }
     }
@@ -128,7 +130,7 @@ public sealed class UChatAudioProcessor
         for(int offset=0;offset<pcm.Length;offset+=Frame*2){
             long begin=Stopwatch.GetTimestamp();
             ApplyPendingTuning();
-            if(Interlocked.Exchange(ref resetCaptureRequested,0)!=0){pipeline!.ResetTransient();trace?.Note("capture_reset",captureNext);}
+            if(Interlocked.Exchange(ref resetCaptureRequested,0)!=0){pipeline!.ResetTransient();trace?.Note("capture_reset",captureNext);Monitor?.NoteEvent("capture_reset",captureNext);}
             missingReferenceSamples+=render!.Read(captureNext,history!,out int absent);
             referenceHistorySamples+=history!.Length;
             for(int i=0;i<Frame;i++){int k=offset+i*2;microphone![i]=unchecked((short)(pcm[k]|pcm[k+1]<<8))/32768f;}
@@ -149,7 +151,7 @@ public sealed class UChatAudioProcessor
             for(int i=0;i<Frame;i++){float v=output![i];int value=(int)Math.Round(Math.Max(-1,Math.Min(32767f/32768,v))*32768);int k=offset+i*2;pcm[k]=(byte)(value&255);pcm[k+1]=(byte)((value>>8)&255);}
             captureClock.Advance(Frame);
             frameMs=(Stopwatch.GetTimestamp()-begin)*1000.0/Stopwatch.Frequency;
-            monitor?.Publish(microphone!,history,aecOutput!,output!,new AudioMonitorState(captureNext-Frame,d,playbackActive,filter.LastVadCandidate,filter.LastEchoDominant,pipeline.SendProtected,pipeline.SendAllowed,pipeline.SendConfirmed,verified,false,filter.LastVadConfidence,filter.LastCorrelation,filter.LastCoherence,pipeline.AppliedInputGain,filter.NearEndVadSensitivity,frameMs,absent,CaptureLookaheadMs));
+            monitor?.Publish(microphone!,history,aecOutput!,output!,new AudioMonitorState(captureNext-Frame,d,playbackActive,filter.LastVadCandidate,filter.LastEchoDominant,pipeline.SendProtected,pipeline.SendAllowed,pipeline.SendConfirmed,verified,false,filter.LastVadConfidence,filter.LastCorrelation,filter.LastCoherence,pipeline.AppliedInputGain,filter.NearEndVadSensitivity,frameMs,absent,CaptureLookaheadMs,filter.NearEndVadEnabled,filter.HoldAdaptationOnDoubleTalk,EventLogging,filter.SetupProfileProtected));
             meanFrameMs=filter.Diagnostics.Frames==1?frameMs:.95*meanFrameMs+.05*frameMs;peakFrameMs=Math.Max(peakFrameMs,frameMs);
         }
     }
