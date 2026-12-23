@@ -6,7 +6,7 @@ Unity and StereoKit share a managed 24 kHz mono pipeline with no native AEC depe
 
 ## Configuration
 
-Set `Client_Internal_Param.audioMode` to `aecFullDuplex` (default), `halfDuplex`, or `fullDuplex`. Disconnect before changing modes or tuning. `aecAutoTune` applies saved tuning when enabled. Manual application defaults are sensitivity 0.50, lookahead 800 ms, 1024 taps, and maximum delay 500 ms. See the [Japanese guide](AEC.ja.md) for all settings.
+Set `Client_Internal_Param.audioMode` to `aecFullDuplex` (default), `halfDuplex`, or `fullDuplex`. Disconnect before changing modes or tuning. `aecAutoTune` applies saved VAD sensitivity when enabled. Manual application defaults are sensitivity 0.50, lookahead 200 ms, 1024 taps, and maximum delay 500 ms. See the [Japanese guide](AEC.ja.md) for all settings.
 
 ## Audio setup
 
@@ -14,7 +14,7 @@ Connect only loads a current setup profile silently. Missing or invalid profiles
 
 ## Pipeline and diagnostics
 
-Capture is processed in 10 ms frames and transported in the existing 20 ms PCM chunks. A bounded timestamped reference buffer associates capture and playback using a monotonic clock; device timestamps are estimates. Interrupting playback invalidates future reference samples, not learned coefficients. DTD for adaptation is separate from send permission. Residual suppression, gain and onset recovery operate in the shared pipeline. Lookahead adds latency; ERLE should not be confused with muting the final send stream. Device clock drift, nonlinear echo and quiet double talk require hardware testing.
+Capture is processed in 10 ms frames and transported in the existing 20 ms PCM chunks. A bounded timestamped reference buffer associates capture and playback using a monotonic clock; device timestamps are estimates. Interrupting playback invalidates future reference samples, not learned coefficients. DTD for adaptation is separate from send permission. Residual suppression and onset recovery operate in the shared pipeline. The configured lookahead takes precedence over the saved measurement value, and setup evaluates that configured delay. No automatic post-AEC amplification is applied. Lookahead adds latency; ERLE should not be confused with muting the final send stream. Device clock drift, nonlinear echo and quiet double talk require hardware testing.
 
 Recording is disabled by default. Explicitly enable `aecRecordWav` to retain the last 60 seconds in memory. The diagnostic save action or disconnect writes local WAVs for microphone, render reference, AEC output and final PCM, with frame/event logs and profile metadata under `aec/traces`. These recordings may contain private speech.
 

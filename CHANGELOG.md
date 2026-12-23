@@ -1,3 +1,45 @@
+# Changelog
+
+## v0.2.4 (development prerelease)
+
+- Integrate C: no automatic post-AEC gain, near-evidence send policy, 200 ms default lookahead.
+- Keep configured lookahead during profile load and calibration; keep saved coefficients and VAD sensitivity.
+- Retain deterministic offline replay and stress tests; no experimental comparison UI.
+- Keep four waveform panels stable as conversation text grows; add aligned color legends for Far, near VAD, DTD and local send.
+- Simplify Tester session lifecycle and improve profile review. Full duplex and double talk remain experimental.
+- Low-level AecSendGuard gain API removed; direct users must update and rebuild.
+
+## v0.2.4-dev2 (development candidate)
+
+- Consolidate Tester session kinds and command permissions; remove obsolete text-only quality assessment.
+- Share device/session cleanup and observe timer-driven asynchronous transitions. Cancel Realtime connection/replay waits on window close.
+- Keep fix11 setup layout, profile approval, grading thresholds and DSP unchanged. Add permission regression cases; local build and device verification required.
+
+## v0.2.4-dev1 (development)
+
+- Timestamp-based Tester waveforms, gap indicators, per-frame RMS/peak, effective tuning, memory and bounded event histories.
+- Regression coverage for telemetry, gaps, backward reanchors, PCM parity and existing reference-missing CSV fields.
+- No DSP/default or platform adapter audio changes. Runtime/build verification required.
+
+## v0.2.3 (development)
+
+- Expose existing Unity microphone capture and bounded PCM frame queue APIs for independent UPM consumers.
+- No DSP algorithm or default changes. Runtime validation pending.
+
+- Refactor Android Chat presentation, theme, settings, keyboard layout and media actions.
+- Extract external media URL/TLS policy and fetch logic; share history and local settings with Basic Chat.
+- Reduce unnecessary bubble rebuilds; cancel detached image requests, manage bitmap/emoji lifetimes and UI timers.
+- Extend ChatMediaSmoke with history and media policy regression coverage; update documentation.
+- No new user-facing features or DSP/default/protocol changes. Full duplex/double talk remain experimental.
+
+# v0.2.1 (development prerelease)
+
+- Android Styled Chat: streaming Markdown, colored text, tables, code, external raster images and audio links; optional origin-scoped TLS exceptions for images.
+- Independent settings page, four persistent themes, keyboard-aware layout, manual-scroll priority and jump to latest.
+- Local display history clearing, synthesized message sound, Android-native emoji rendering.
+- Fix Android Paint.SetTypeface binding and duplicate text messages in shared ChatView.
+- No DSP algorithm or default changes. Full duplex/double talk remain experimental; standalone Unity/Quest and Windows validation remain open.
+
 # v0.2.0 (prerelease)
 
 - Desktop PortAudio adapter and Avalonia Tester.
