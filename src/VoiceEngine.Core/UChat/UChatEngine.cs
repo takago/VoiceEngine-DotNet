@@ -66,7 +66,8 @@ public sealed class UChatEngine : IDisposable
     void OnQueueClear(RealtimeSendQueue.Entry e)=>AudioProcessing.NoteTransport("queue_clear",e.CaptureStart,e.Samples);
     void DropMic(){captureEpoch++;AudioProcessing.RequestCaptureReset();outgoing.DropAudio(onQueueClear);}
     // Device adapters supply timestamps and call this; SendPcm remains the raw transport API.
-    public void LoadAudioSetup(string directory,string deviceKey)=>AudioProcessing.LoadAudioSetup(directory,deviceKey,settings.AecRecordWav,settings.AecAutoTune);
+    public void LoadAudioSetup(string directory,string deviceKey)=>LoadAudioSetup(directory,deviceKey,false);
+    public void LoadAudioSetup(string directory,string deviceKey,bool skipSavedProfile)=>AudioProcessing.LoadAudioSetup(directory,deviceKey,settings.AecRecordWav,settings.AecAutoTune,skipSavedProfile);
     public void SendCapturedPcm(byte[] pcm){
         if(AudioProcessing.Diagnostic!=null){AudioProcessing.ProcessCapture(pcm);return;}
         long renderStart=Interlocked.Exchange(ref pendingRenderStart,0);if(renderStart!=0)AudioProcessing.LogEvent("TTS render start",renderStart);

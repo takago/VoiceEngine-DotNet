@@ -32,9 +32,10 @@ public sealed class UChatAudioProcessor
     public string TimingSummary=>$"Timing: {render?.Summary}, capture reanchors {captureClock.Reanchors} | max capture jump {captureClock.MaxJumpMs:F1} ms | reference missing {missingReferenceSamples}/{referenceHistorySamples} samples (includes no playback)";
     double frameMs,meanFrameMs,peakFrameMs;
     volatile AudioProfileLoader? appliedProfile;
-    volatile bool setupLoadAttempted;
+    volatile bool setupLoadAttempted,profileBypassed;
+    public bool ProfileBypassed=>profileBypassed;
     bool ProfileVerified=>appliedProfile!=null;
-    string ProfileStatus=>!setupLoadAttempted?"":appliedProfile is { } p?"音声調整結果を読み込みました．\n"+(p.Profile.SetupReport??""):"有効な音声調整結果がありません．半二重保護を使用します．切断して音声自動調整を行えます．";
+    string ProfileStatus=>profileBypassed?"診断設定：保存済み音声調整結果を使用していません．半二重保護を使用します．":!setupLoadAttempted?"":appliedProfile is { } p?"音声調整結果を読み込みました．\n"+(p.Profile.SetupReport??""):"有効な音声調整結果がありません．半二重保護を使用します．切断して音声自動調整を行えます．";
     volatile AecWaveTrace? trace;
     readonly CapturePipeline? pipeline;
     readonly int configuredLookahead;
@@ -62,7 +63,9 @@ public sealed class UChatAudioProcessor
     public bool ProfileLoadFailed=>setupLoadAttempted&&appliedProfile==null;
     public static string SetupProfilePath(string directory,string deviceKey)=>AudioProfileStore.PathFor(directory,deviceKey);
     /// <summary>Load the current setup profile without playing sound or starting a measurement.</summary>
-    public void LoadAudioSetup(string directory,string deviceKey,bool record=false,bool useTuning=true)
+    public void LoadAudioSetup(string directory,string deviceKey,bool record=false,bool useTuning=true)=>LoadAudioSetup(directory,deviceKey,record,useTuning,false);
+    /// <summary>Diagnostic-only bypass of the saved profile; keep the uncalibrated send protection.</summary>
+    public void LoadAudioSetup(string directory,string deviceKey,bool record,bool useTuning,bool skipSavedProfile)
     {
         if(filter==null)return;
         render!.ResetMetrics();captureClock.ResetMetrics();
@@ -71,10 +74,10 @@ public sealed class UChatAudioProcessor
         pipeline!.ResetAll();
         filter.NearEndVadSensitivity=configuredSensitivity;
         if(pipeline.LookaheadMs!=configuredLookahead)pipeline.SetLookahead(configuredLookahead);
-        appliedProfile=null;setupLoadAttempted=false;
+        appliedProfile=null;setupLoadAttempted=false;profileBypassed=skipSavedProfile;
         filter.Reset();captureClock.Reset();frameMs=meanFrameMs=peakFrameMs=0;
         render.Reset();
-        appliedProfile=AudioProfileLoader.ReadAndApply(filter,SetupProfilePath(directory,deviceKey));
+        if(!skipSavedProfile)appliedProfile=AudioProfileLoader.ReadAndApply(filter,SetupProfilePath(directory,deviceKey));
         setupLoadAttempted=true;
         if(useTuning&&appliedProfile is { } p){filter.NearEndVadSensitivity=p.Profile.SetupVadSensitivity;pipeline.SetLookahead(p.Profile.SetupLookaheadMs);}
         if(record){var recording=new AecWaveTrace(Path.Combine(directory,"traces"),"conversation");if(appliedProfile?.Profile is AecProfile loaded)recording.SetProfile(AudioProfileStore.WithAppliedTuning(loaded,filter.NearEndVadSensitivity,pipeline.LookaheadMs));trace=recording;}
@@ -84,7 +87,7 @@ public sealed class UChatAudioProcessor
         if(filter==null)return false;
         pipeline!.ResetAll();
         filter.Reset();
-        appliedProfile=AudioProfileLoader.Apply(filter,profile);setupLoadAttempted=true;
+        appliedProfile=AudioProfileLoader.Apply(filter,profile);setupLoadAttempted=true;profileBypassed=false;
         if(appliedProfile==null)return false;
         filter.NearEndVadSensitivity=profile.SetupVadSensitivity;
         pipeline.SetLookahead(profile.SetupLookaheadMs);

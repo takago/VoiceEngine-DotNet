@@ -1,6 +1,22 @@
 using System.Text;
+using VoiceEngine.Desktop;
+using VoiceEngine.Tester;
 using MotionAI.DotNet.UChat;
 static void Require(bool ok,string msg){if(!ok)throw new Exception(msg);}
+const string sampleQuality="ERLE 29.8 dB（雑音補正参考 20.3 dB） / 遅延 68.8 ms / 相関 0.52\nVAD感度 0.55 / 先読み 80 ms / 最終PCMの発話保持 45% / エコー漏れ 0% / 冒頭欠落 170 ms（合成評価）";
+var assessment=SetupQuality.Assess(sampleQuality)??throw new Exception("quality report parsed");
+Require(assessment.Contains("エコー除去量 29.8 dB：良好")||assessment.Contains("エコー除去量 29,8 dB：良好"),"ERLE good");
+Require(assessment.Contains("発話保持 45%：要改善")&&assessment.Contains("冒頭欠落 170 ms：要改善"),"speech and onset warnings");
+Require(SetupQuality.Assess(sampleQuality.Replace("29.8","29,8").Replace("45%","45 %"))!=null,"culture variants");
+Require(SetupQuality.Assess("ERLE 30 dB") == null&&SetupQuality.Assess(sampleQuality.Replace("45%","145%"))==null,"unknown or invalid report ungraded");
+Require(SetupQuality.Assess(sampleQuality.Replace("45%","85%").Replace("170 ms","30 ms"))!.Contains("参考指標は良好"),"all good");
+var tableRows=SetupQuality.Rows(sampleQuality+"\n同時発話区間の有音 1670 ms（実測，正解ラベルなし）");
+Require(tableRows.Length==10&&tableRows[0].Value=="29.8 dB"&&tableRows[0].Grade=="良好"&&tableRows[1].Grade=="要改善"&&tableRows[3].Grade=="要改善","comparison rows match grades");
+Require(tableRows[4].Value=="20.3 dB"&&tableRows[5].Value=="68.8 ms"&&tableRows[6].Value=="0.52"&&tableRows[7].Value=="0.55"&&tableRows[8].Value=="80 ms"&&tableRows[9].Value=="1670 ms","supplementary metrics parsed");
+Require(tableRows.Skip(4).All(r=>r.Grade==""),"supplementary values never graded");
+Require(SetupQuality.Rows("").All(r=>r.Value=="—"&&r.Grade==""),"missing saved result stays unknown");
+Require(SetupQuality.Rows(sampleQuality.Replace("45%","145%"))[1].Value=="—","out of range metric not graded");
+Require(SetupQuality.SavedReport("未調整：音声自動調整をおすすめします．")==""&&SetupQuality.SavedReport("保存済み：2026-12-23 12:00\n遅延 42 ms / VAD 0.50 / 先読み 0 ms\n"+sampleQuality)==sampleQuality,"saved report separated from tuning metadata");
 var monitor=new AudioMonitor();var processor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex){Monitor=monitor};
 var reference=new float[240];var pcm=new byte[480];for(int i=0;i<240;i++){reference[i]=.1f;short v=(short)(1000*Math.Sin(i*.15));pcm[i*2]=(byte)v;pcm[i*2+1]=(byte)(v>>8);}
 processor.RequestLiveTuning(new AudioLiveTuning(.3f,true,true,false));processor.WriteRender(reference,240,0,true);processor.BeginCapture(0);processor.ProcessCapture(pcm);
@@ -40,4 +56,64 @@ try{
     Wave(stem+"-mic.wav",500);Wave(stem+"-ref.wav",0);var config=new UChatSettings();var m=new AudioMonitor();TraceReplay.Run(stem,outPath,config,m);Require(TraceReplay.ReadTraceWave(outPath).Length==2400,"replay length");Require(m.Snapshot().Frames.Length==10,"replay monitor");
     bool refused=false;try{TraceReplay.Run(stem,outPath,config);}catch(IOException){refused=true;}Require(refused,"no overwrite");
 }finally{Directory.Delete(dir,true);}
-Console.WriteLine("Tester monitor, live tuning, offline replay: PASS");
+// Default selection and pactl parsing: no audio hardware or OS volume writes.
+var devices=new[]{new DesktopDevice(0,"default","ALSA",2,2,true,true),new DesktopDevice(1,"DefaultSource","PulseAudio",2,0,false,false),new DesktopDevice(2,"Default Sink","PulseAudio",0,2,false,false)};
+var selected=PulseAudioVolume.SelectInitial(devices,true);Require(selected.Input?.Index==1&&selected.Output?.Index==2,"Pulse default pair preferred");
+selected=PulseAudioVolume.SelectInitial(devices,false);Require(selected.Input?.Index==0&&selected.Output?.Index==0,"other OS defaults unchanged");
+selected=PulseAudioVolume.SelectInitial(devices.Take(2).ToArray(),true);Require(selected.Input?.Index==0&&selected.Output?.Index==0,"incomplete Pulse pair fallback");
+Require(PulseAudioVolume.ParseChannelPercents("Volume: front-left: 25943 / 40% / -24.15 dB, front-right: 65536 / 100% / 0.00 dB").SequenceEqual(new[]{40,100}),"pactl volume parser");
+bool invalidVolume=false;try{PulseAudioVolume.ParseChannelPercents("unexpected output");}catch(FormatException){invalidVolume=true;}Require(invalidVolume,"invalid pactl output refused");
+// Idle offline level check uses the same pre-AEC MIC/REF monitor, without recording or network.
+var previewDiagnostic=new AudioDiagnostic();var previewMonitor=new AudioMonitor();
+var previewProcessor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex){Diagnostic=previewDiagnostic,Monitor=previewMonitor};
+var previewPcm=new byte[480];var previewRef=Enumerable.Repeat(.125f,240).ToArray();
+for(int i=0;i<240;i++){previewPcm[2*i]=0;previewPcm[2*i+1]=16;} // PCM16 +4096 = 0.125
+var previewOriginal=(byte[])previewPcm.Clone();
+previewProcessor.WriteRender(previewRef,240,0,true);previewProcessor.BeginCapture(0);previewProcessor.ProcessCapture(previewPcm);
+var previewSnapshot=previewMonitor.Snapshot(5,600);
+Require(previewDiagnostic.Phase=="Idle"&&!previewDiagnostic.HasRecording&&!previewDiagnostic.NeedsRender,"preview must not record or play");
+Require(previewSnapshot.Frames.Length==1&&previewSnapshot.Frames[0].SetupMode,"preview diagnostic telemetry");
+Require(Math.Abs(previewSnapshot.LatestLevels[0].RmsDbfs-20*Math.Log10(.125))<1e-4&&Math.Abs(previewSnapshot.LatestLevels[1].RmsDbfs-20*Math.Log10(.125))<1e-4,"preview MIC/REF levels");
+Require(previewOriginal.SequenceEqual(previewPcm)&&previewDiagnostic.Start("Mic"),"preview leaves PCM untouched and permits recording");
+// Reuse the existing offline microphone diagnostic, then play twice and record again.
+var diag=new AudioDiagnostic();var micTest=new float[240];var refTest=new float[240];Require(diag.Start("Mic")&&!diag.Play(),"mic start and playback gated");
+for(int f=0;f<1400&&diag.Busy;f++){Array.Fill(micTest,diag.Phase=="Speak"?.3f:.001f);diag.Observe(micTest,refTest,0,f*240L);}
+Require(diag.HasRecording&&diag.Phase=="Done","offline mic recording complete");
+for(int run=0;run<2;run++){
+    Require(diag.Play()&&!diag.Start("Mic"),"repeat playback; recording gated while playing");int played=0;
+    for(int f=0;f<1000&&diag.Busy;f++){int n=diag.Read(refTest);played+=n;Require(refTest.All(v=>Math.Abs(v)<=.181f),"playback peak safety");diag.Observe(micTest,refTest,0,f*240L);}
+    Require(played==7*24000&&diag.Phase=="Done"&&diag.HasRecording,"repeat playback complete");
+}
+Require(diag.Start("Mic")&&!diag.HasRecording,"new recording clears previous take");
+// Finite local tests return to preview after terminal completion.
+Require(LocalTestFlow.Next("preview","Idle",false)==LocalTestAction.Wait,"preview stays active");
+Require(LocalTestFlow.Next("Mic","Speak",true)==LocalTestAction.Wait,"capture waits");
+Require(LocalTestFlow.Next("Mic","Done",true)==LocalTestAction.Play,"recording completion triggers playback");
+Require(LocalTestFlow.Next("Mic","Playback",false)==LocalTestAction.Wait,"playback not interrupted");
+Require(LocalTestFlow.Next("Mic","Done",false)==LocalTestAction.Finish,"playback completion");
+Require(LocalTestFlow.Next("Mic","Failed",true)==LocalTestAction.Finish,"failed capture never plays");
+Require(LocalTestFlow.Next("Speech-like","Done",false)==LocalTestAction.Finish,"speaker test completion");
+Require(!LocalTestFlow.FinishSetup(true,false)&&!LocalTestFlow.FinishSetup(false,true)&&LocalTestFlow.FinishSetup(false,false),"setup completion / retry policy");
+// Coalesce drag updates independently; new values during a write are not lost.
+var volumeQueue=new VolumeChangeQueue();
+Require(!volumeQueue.HasPending&&!volumeQueue.TryTake(out _,out _),"volume queue initially empty");
+volumeQueue.Enqueue(true,20);volumeQueue.Enqueue(true,35);volumeQueue.Enqueue(false,70);
+Require(volumeQueue.Revision==3&&volumeQueue.TryTake(out bool isInput,out int pct)&&isInput&&pct==35,"latest input wins");
+volumeQueue.Enqueue(true,42);Require(volumeQueue.Has(true)&&volumeQueue.Has(false),"new drag during write retained");
+Require(volumeQueue.TryTake(out isInput,out pct)&&isInput&&pct==42,"latest in-flight input");
+Require(volumeQueue.TryTake(out isInput,out pct)&&!isInput&&pct==70&&!volumeQueue.HasPending,"independent output value");
+volumeQueue.Enqueue(true,50);volumeQueue.Enqueue(false,60);volumeQueue.Clear(true);Require(!volumeQueue.Has(true)&&volumeQueue.Has(false),"clear only failed channel");
+volumeQueue.Clear();Require(!volumeQueue.HasPending,"cancel pending changes");
+// Automatic preview ownership: do not open over a conversation or finite test,
+// do not close during another operation, and do not spin on a device fault.
+Require(PreviewPolicy.Next(true,false,false,false,false,false)==PreviewAction.Open,"enter audio tab opens preview");
+Require(PreviewPolicy.Next(false,false,false,false,false,false)==PreviewAction.None,"other tab does not open audio");
+Require(PreviewPolicy.Next(true,false,true,true,false,false)==PreviewAction.None,"reuse existing preview");
+Require(PreviewPolicy.Next(false,false,true,true,false,false)==PreviewAction.Close,"leave tab closes idle preview");
+Require(PreviewPolicy.Next(true,false,true,true,false,true)==PreviewAction.Close,"device change closes old preview");
+Require(PreviewPolicy.Next(true,false,true,false,false,false)==PreviewAction.None,"conversation or finite test owns audio");
+Require(PreviewPolicy.Next(false,false,true,false,false,false)==PreviewAction.None,"tab switch does not interrupt finite test or conversation");
+Require(PreviewPolicy.Next(true,true,false,false,false,false)==PreviewAction.None,"startup/stop/volume/close in progress prevents new open");
+Require(PreviewPolicy.Next(false,true,true,true,false,false)==PreviewAction.None,"busy transition prevents concurrent close");
+Require(PreviewPolicy.Next(true,false,false,false,true,false)==PreviewAction.None,"fault does not loop reopen");
+Console.WriteLine("Tester monitor, live tuning, offline replay, audio controls: PASS");

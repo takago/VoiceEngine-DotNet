@@ -39,7 +39,8 @@ public sealed unsafe class DesktopAudio : IDisposable
             for(int i=0;i<count;i++){var d=Pa.Info(i);list.Add(new DesktopDevice(i,Marshal.PtrToStringUTF8(d.Name)??$"Device {i}",Pa.Host(d.HostApi),d.MaxInput,d.MaxOutput,i==input,i==output));}return list.ToArray();
         }finally{Pa.Pa_Terminate();}}
     }
-    public void Start(int input,int output,string directory)
+    public void Start(int input,int output,string directory)=>Start(input,output,directory,false);
+    public void Start(int input,int output,string directory,bool skipSavedProfile)
     {
         if(disposed||ownsNative)throw new InvalidOperationException("Create a fresh audio adapter");
         lock(nativeGate){if(leased)throw new InvalidOperationException("Desktop audio already open");Pa.Check(Pa.Pa_Initialize());leased=ownsNative=true;}
@@ -54,7 +55,7 @@ public sealed unsafe class DesktopAudio : IDisposable
             DeviceDescription=$"{Pa.Host(a.HostApi)} | {inputName} -> {outputName} | {rate} Hz / {inChannels}:{outChannels} ch";
             string key=$"PortAudio|{Pa.Host(a.HostApi)}|{inputName}|{outputName}|{rate}|{inChannels}|{outChannels}|callback-clock-v1";
             ProfilePath=UChatAudioProcessor.SetupProfilePath(directory,key);
-            if(chat.AudioProcessing.Diagnostic is { } diag){diag.SetDevice(inputName,DeviceDescription);diag.SetSetupProfile(ProfilePath);}else chat.LoadAudioSetup(directory,key);
+            if(chat.AudioProcessing.Diagnostic is { } diag){diag.SetDevice(inputName,DeviceDescription);diag.SetSetupProfile(ProfilePath);}else chat.LoadAudioSetup(directory,key,skipSavedProfile);
             Pa.Check(Pa.Pa_OpenStream(out stream,ref pa,ref pb,rate,new CULong((uint)(rate/100)),new CULong(0u),callback,IntPtr.Zero));
             Pa.Check(Pa.Pa_StartStream(stream));started=true;
             worker=new Thread(Run){IsBackground=true,Name="VoiceEngine desktop DSP"};worker.Start();
@@ -94,7 +95,9 @@ public sealed unsafe class DesktopAudio : IDisposable
         try{
             var encoder=new VoicePcmEncoder(rate,1,24000);var reference=new float[MaxFrames];var audio=new float[480];var diag=chat.AudioProcessing.Diagnostic;int epoch=chat.Audio.Epoch;long renderEnd=long.MinValue;
             while(!stopping){
-                if(callbackFailed||Pa.Pa_IsStreamActive(stream)<=0)throw new IOException("PortAudio stream stopped or unsupported callback size");
+                if(callbackFailed)throw new IOException("PortAudio callback: unsupported frame size or missing timing information");
+                int active=Pa.Pa_IsStreamActive(stream);Pa.Check(active);
+                if(active==0)throw new IOException("PortAudio stream stopped unexpectedly");
                 int current=chat.Audio.Epoch;if(current!=epoch){epoch=current;Interlocked.Increment(ref generation);chat.AudioProcessing.DiscardFutureRender(UChatAudioProcessor.NowSamples);renderEnd=long.MinValue;}
                 // Bound app-side playback buffering to two 20 ms packets.
                 int pw=playWrite;if(pw-Volatile.Read(ref playRead)<2){int readEpoch=epoch;int n=diag!=null?diag.Read(audio):chat.Audio.Read(audio,out readEpoch);
@@ -112,15 +115,23 @@ public sealed unsafe class DesktopAudio : IDisposable
                 encoder.Feed(packet.Mic,0,packet.Count,chat.SendCapturedPcm);
                 Volatile.Write(ref capRead,cr+1);diag?.Tick();
             }
-        }catch(Exception ex){if(!stopping)fault=ex.GetType().Name+": audio worker failed (check device and connection)";}
+        }catch(Exception ex){if(!stopping)fault=ex.GetType().Name+": audio worker failed"+(ex is IOException&&ex.Message.Length<250&&!ex.Message.Contains("://")?" — "+ex.Message:" (check device and connection)");}
     }
-    public void Dispose()
+    public void Dispose()=>Release(true);
+    // Tester can release native audio after calibration while retaining a finished
+    // diagnostic for explicit saving. Caller owns CloseSetup() in this case.
+    public void DisposeKeepingFinishedSetup()
+    {
+        if(chat.AudioProcessing.Diagnostic?.Setup is not { Busy:false })throw new InvalidOperationException("Audio setup must be finished");
+        Release(false);
+    }
+    void Release(bool closeSetup)
     {
         if(disposed)return;disposed=true;stopping=true;
         // Worker owns Core; join before disposing the session or closing the native stream.
         if(worker!=null&&Thread.CurrentThread!=worker)worker.Join();
         if(stream!=IntPtr.Zero){if(started)Pa.Pa_AbortStream(stream);Pa.Pa_CloseStream(stream);stream=IntPtr.Zero;}
         if(ownsNative){lock(nativeGate){Pa.Pa_Terminate();leased=ownsNative=false;}}
-        chat.AudioProcessing.Diagnostic?.CloseSetup();chat.AudioProcessing.FlushTrace();
+        if(closeSetup)chat.AudioProcessing.Diagnostic?.CloseSetup();chat.AudioProcessing.FlushTrace();
     }
 }

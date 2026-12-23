@@ -407,7 +407,7 @@ try{
     take.Reserve(frame);var takeRaw=new float[frame];Array.Fill(takeRaw,.2f);var reference=new float[2*frame];Array.Fill(reference,.1f,frame,frame);
     take.Add(takeRaw,reference);take.Add(takeRaw,reference);Need(take.Count==2*frame&&take.Ref.Take(take.Count).All(x=>x==.1f),"measurement growth and alignment");
     take.SpeechStart=frame;take.Reset();Need(take.Count==0&&take.SpeechStart==-1,"measurement retry reset");
-    Need(AudioSetup.StageCapacity(0,28*rate)==3*rate+frame&&AudioSetup.StageCapacity(1,28*rate)==10*rate+frame,"measurement stage capacity");
+    Need(AudioSetup.StageCapacity(0,28*rate)==3*rate+frame&&AudioSetup.StageCapacity(1,28*rate)==18*rate+frame&&AudioSetup.NormalSpeechSeconds==12,"measurement stage capacity");
     string setupStateDir=Path.Combine(Path.GetTempPath(),"motionai-setup-state-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(setupStateDir);string profile=Path.Combine(setupStateDir,"profile.json");File.WriteAllText(profile,"previous profile");
     try{
         var prompts=Enumerable.Range(0,6).Select(i=>new float[i==5?6*rate:frame]).ToArray();
@@ -454,6 +454,38 @@ try{
         Need(profileProcessor.ProfileLoadFailed&&!profileProcessor.Diagnostics.DelayLocked,"retired profile format must fall back without measurement");
         profile.SetupVersion=1;AudioProfileStore.Save(path,profile);profileProcessor.LoadAudioSetup(folder,"device");
         Need(!profileProcessor.ProfileLoadFailed&&profileProcessor.Diagnostics.DelayLocked,"current profile restored");
+        // Confirmation uses the same completion path as the measurement worker.
+        var previous=File.ReadAllText(path);
+        var candidate=AudioProfileStore.WithAppliedTuning(profile,.85f,80);
+        var emptyPrompts=new float[6][];
+        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true)){
+            setup.CompleteMeasurement(candidate);
+            Need(!setup.Busy&&setup.HasPendingProfile&&File.ReadAllText(path)==previous,"measurement must not save before acceptance");
+            setup.ResolveProfile(false);
+            Need(!setup.HasPendingProfile&&File.ReadAllText(path)==previous,"rejected candidate changed profile");
+        }
+        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true)){
+            setup.CompleteMeasurement(candidate);
+            setup.ResolveProfile(true);
+            Need(!setup.HasPendingProfile&&AudioProfileStore.Read(path)?.SetupLookaheadMs==80,"accepted candidate not saved");
+        }
+        string accepted=File.ReadAllText(path);
+        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true))setup.CompleteMeasurement(profile);
+        Need(File.ReadAllText(path)==accepted,"closing pending result changed saved profile");
+        string blocked=Path.Combine(folder,"blocked");Directory.CreateDirectory(blocked);
+        using(var setup=new AudioSetup(blocked,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true)){
+            setup.CompleteMeasurement(candidate);bool failed=false;
+            try{setup.ResolveProfile(true);}catch(IOException){failed=true;}catch(UnauthorizedAccessException){failed=true;}
+            Need(failed&&setup.HasPendingProfile,"save failure lost pending result");
+            setup.ResolveProfile(false);
+        }
+        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts)))setup.CompleteMeasurement(profile);
+        Need(AudioProfileStore.Read(path)?.SetupLookaheadMs==300,"legacy automatic save changed");
+        previous=File.ReadAllText(path);
+        profileProcessor.LoadAudioSetup(folder,"device",false,true,true);
+        Need(profileProcessor.ProfileBypassed&&profileProcessor.ProfileLoadFailed&&File.ReadAllText(path)==previous,"diagnostic bypass altered profile or protection");
+        profileProcessor.LoadAudioSetup(folder,"device");
+        Need(!profileProcessor.ProfileBypassed&&!profileProcessor.ProfileLoadFailed,"normal load after bypass");
         Need(!Directory.GetFiles(folder,"*.tmp").Any(),"profile temporary file leak");
     }finally{Directory.Delete(folder,true);}
     Console.WriteLine("Profile load / manual tuning / fallback lifecycle PASS");

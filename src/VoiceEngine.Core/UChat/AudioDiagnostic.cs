@@ -22,7 +22,8 @@ public sealed class AudioDiagnostic
     public AudioSetup? Setup {get;private set;}
     string setupProfile="";
     public void SetSetupProfile(string path)=>setupProfile=path;
-    public void BeginSetup(string configPath,UChatSettings settings){lock(gate){if(Busy||Setup!=null||string.IsNullOrEmpty(setupProfile))throw new InvalidOperationException("音声デバイスの準備ができていません．");Setup=new AudioSetup(configPath,setupProfile,settings);}}
+    public void BeginSetup(string configPath,UChatSettings settings)=>BeginSetup(configPath,settings,false);
+    public void BeginSetup(string configPath,UChatSettings settings,bool confirmSave){lock(gate){if(Busy||Setup!=null||string.IsNullOrEmpty(setupProfile))throw new InvalidOperationException("音声デバイスの準備ができていません．");Setup=new AudioSetup(configPath,setupProfile,settings,confirmSave);}}
     public void CloseSetup(){lock(gate){Setup?.Dispose();Setup=null;}}
     public string Phase {get{lock(gate)return phase;}}
     public bool Busy {get{lock(gate)return phase!="Idle"&&phase!="Done"&&phase!="Failed";}}

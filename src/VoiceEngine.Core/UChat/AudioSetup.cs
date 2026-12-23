@@ -16,6 +16,7 @@ namespace MotionAI.DotNet.UChat;
 public sealed partial class AudioSetup : IDisposable
 {
     const int Rate=24000, Frame=240;
+    internal const int NormalSpeechSeconds=12, NormalSpeechMaxSeconds=18;
     public const string ConfigName="audio-setup-tts.json";
     public const string SpeechText="今日は音声対話のテストをしています．窓の外には明るい空が広がっています．";
     const string OverlapText="こんにちは，私の声が聞こえますか？";
@@ -24,20 +25,37 @@ public sealed partial class AudioSetup : IDisposable
     const string TrialText="こんにちは。今日はどんな一日でしたか。窓の外には明るい空が広がっています。季節の移り変わりを感じながら、ゆっくり散歩するのもいいですね。好きな本や音楽についても、いろいろお話しできるとうれしいです。それでは、またお話ししましょう。";
     sealed class TtsConfig { public TtsConfig(){} public string Url {get;set;}=""; public string Model {get;set;}=""; public string Voice {get;set;}=""; public string ApiKey {get;set;}=""; }
     readonly object gate=new(); readonly CancellationTokenSource stop=new();
-    readonly string path; readonly int taps,maxDelay; readonly bool nearVad, hold, autoTune; readonly float configuredSensitivity; readonly int configuredLookahead;
+    readonly string path; readonly int taps,maxDelay; readonly bool nearVad, hold, autoTune, confirmSave; readonly float configuredSensitivity; readonly int configuredLookahead;
     readonly AudioSetupTake[] takes={new(),new(),new(),new(),new()};
     float[][]? prompts; float[] test=Array.Empty<float>(), sound=Array.Empty<float>(); int queued, stage, elapsed, target, quietTail, voiceRun; long lastCapture=long.MinValue, phaseStart;
     enum Phase { Preparing, Completed, Failed, Cancelled, RetryWait, Evaluating, SpeechWait, Speaking, Playing, Guide, Countdown, Measuring }
     Phase phase=Phase.Preparing;
     string message="試験音声を生成しています．\n準備ができたら自動で測定を開始します．", report=""; double rms,noise,voice; bool disposed,retryStage; int measurementRevision;
-    Task<float[][]>? loading; Task<AecProfile>? evaluation;
-    public AudioSetup(string configPath,string profilePath,UChatSettings settings):this(profilePath,settings,token=>Fetch(configPath,token)){}
+    Task<float[][]>? loading; Task<AecProfile>? evaluation; AecProfile? pendingProfile;
+    public AudioSetup(string configPath,string profilePath,UChatSettings settings):this(configPath,profilePath,settings,false){}
+    public AudioSetup(string configPath,string profilePath,UChatSettings settings,bool confirmSave):this(profilePath,settings,token=>Fetch(configPath,token),confirmSave){}
     // Inject prepared prompts in deterministic offline tests, without contacting TTS.
-    internal AudioSetup(string profilePath,UChatSettings settings,Func<CancellationToken,Task<float[][]>> fetch){path=profilePath;taps=settings.AecTaps;maxDelay=settings.AecMaxDelayMs;nearVad=settings.AecNearEndVadEnabled;hold=settings.AecHoldAdaptationOnDoubleTalk;autoTune=settings.AecAutoTune;configuredSensitivity=settings.AecNearEndVadSensitivity;configuredLookahead=settings.AecOnsetLookaheadMs;phaseStart=Stopwatch.GetTimestamp();var token=stop.Token;loading=ObserveFault(Task.Run(()=>fetch(token)));}
+    internal AudioSetup(string profilePath,UChatSettings settings,Func<CancellationToken,Task<float[][]>> fetch,bool confirmSave=false){path=profilePath;this.confirmSave=confirmSave;taps=settings.AecTaps;maxDelay=settings.AecMaxDelayMs;nearVad=settings.AecNearEndVadEnabled;hold=settings.AecHoldAdaptationOnDoubleTalk;autoTune=settings.AecAutoTune;configuredSensitivity=settings.AecNearEndVadSensitivity;configuredLookahead=settings.AecOnsetLookaheadMs;phaseStart=Stopwatch.GetTimestamp();var token=stop.Token;loading=ObserveFault(Task.Run(()=>fetch(token)));}
     internal (int Stage,int Samples,int SpeechStart) MeasurementSnapshot {get{lock(gate){var take=takes[Math.Min(stage,takes.Length-1)];return(stage,take.Count,take.SpeechStart);}}}
     static Task<T> ObserveFault<T>(Task<T> task){_=task.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,TaskContinuationOptions.OnlyOnFaulted|TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);return task;}
     public bool Busy {get{lock(gate)return phase!=Phase.Completed&&phase!=Phase.Failed&&phase!=Phase.Cancelled;}}
     public bool Succeeded {get{lock(gate)return phase==Phase.Completed;}}
+    public bool HasPendingProfile {get{lock(gate)return !disposed&&pendingProfile!=null;}}
+    public string PendingProfileReport {get{lock(gate)return pendingProfile?.SetupReport??"";}}
+    // Keep the candidate in memory until the caller explicitly accepts it. A save
+    // failure leaves the candidate available for retry and the previous file intact.
+    public void ResolveProfile(bool accept){lock(gate){
+        if(disposed||pendingProfile==null)throw new InvalidOperationException("確認待ちの調整結果がありません．");
+        if(accept)AudioProfileStore.Save(path,pendingProfile);
+        report=pendingProfile.SetupReport??"";pendingProfile=null;
+        message=accept?"新しい調整結果を保存しました．次回の会話接続から使用します．":"新しい調整結果を使用しません．保存済みの設定は変更していません．";
+    }}
+    internal void CompleteMeasurement(AecProfile profile){lock(gate){
+        if(disposed||stop.IsCancellationRequested)return;
+        if(confirmSave)pendingProfile=profile;else AudioProfileStore.Save(path,profile);
+        report=profile.SetupReport??"";
+        Enter(Phase.Completed,confirmSave?"音声自動調整が完了しました．新しい結果を使用するか選んでください．":"音声の調整が完了しました．閉じて音声対話に接続してください．");
+    }}
     public bool CanRetryStage {get{lock(gate)return phase==Phase.Failed&&retryStage;}}
     public bool RetryStage(){lock(gate){if(disposed||!CanRetryStage)return false;takes[stage].Reset();measurementRevision++;lastCapture=long.MinValue;retryStage=false;Enter(Phase.RetryWait,"残響が収まるまで待ってください．",2*Rate);return true;}}
     public bool NeedsRender {get{lock(gate)return Busy&&queued<sound.Length;}}
@@ -84,15 +102,15 @@ public sealed partial class AudioSetup : IDisposable
         double peak=0;for(int i=0;i<count;i++){double p=i*(double)hz/Rate;int j=(int)p;float v=(float)(Sample(j)*(1-(p-j))+Sample(j+1)*(p-j));a[i]=v;peak=Math.Max(peak,Math.Abs(v));}if(peak<.005)throw new InvalidOperationException("TTS音声が無音です．");float scale=(float)Math.Min(1,.65/peak);for(int i=0;i<count;i++)a[i]*=scale;return a;
     }
     void Enter(Phase p,string m,int samples=0,float[]? clip=null){phase=p;message=m;elapsed=quietTail=voiceRun=0;target=samples;phaseStart=Stopwatch.GetTimestamp();sound=clip??Array.Empty<float>();queued=0;}
-    internal static int StageCapacity(int stage,int testSamples)=>stage==0?3*Rate+Frame:stage==1?10*Rate+Frame:stage==4?48*Rate:Math.Min(48*Rate,testSamples+8*Rate);
+    internal static int StageCapacity(int stage,int testSamples)=>stage==0?3*Rate+Frame:stage==1?NormalSpeechMaxSeconds*Rate+Frame:stage==4?48*Rate:Math.Min(48*Rate,testSamples+8*Rate);
     void Guide(){takes[stage].Reserve(StageCapacity(stage,test.Length));Enter(Phase.Guide,"音声案内を聞いてください．",prompts![stage].Length+2*Rate,prompts[stage]);}
     void Countdown(){Enter(Phase.Countdown,stage==1?"まだ話さないでください．赤い文字が出たら読み始めてください．":"静かにしてください．",3*Rate);}
     void Next(){stage++;if(stage<5)Guide();else{Enter(Phase.Evaluating,"自動評価中です．操作は不要です．");var token=stop.Token;evaluation=ObserveFault(Task.Run(()=>Evaluate(takes,taps,maxDelay,nearVad,hold,noise,voice,autoTune,configuredSensitivity,configuredLookahead,token)));}}
     public int Read(float[] dst){lock(gate){Array.Clear(dst,0,dst.Length);if(!NeedsRender)return 0;int n=Math.Min(dst.Length,sound.Length-queued);Array.Copy(sound,queued,dst,0,n);queued+=n;return n;}}
-    void Fail(string why){retryStage=prompts!=null&&stage<5&&phase!=Phase.Preparing&&!stop.IsCancellationRequested;Enter(Phase.Failed,why+" 以前の設定は変更していません．"+(retryStage?" この段階だけ再測定できます．":" 閉じて再調整するか，半二重で接続してください．"));}
+    void Fail(string why){retryStage=prompts!=null&&stage<5&&phase!=Phase.Preparing&&!stop.IsCancellationRequested;Enter(Phase.Failed,why+" 以前の設定は変更していません．"+(retryStage?" この段階だけ再測定できます．":" 必要に応じて再調整してください．"));}
     public void Tick(){lock(gate){if(!Busy)return;try{
         if(loading!=null&&loading.IsCompleted){var l=loading;loading=null;prompts=l.GetAwaiter().GetResult();test=prompts[5];if(test.Length<6*Rate)throw new InvalidOperationException("試験音声が短すぎます．6秒以上の音声が必要です．");Guide();}
-        if(evaluation!=null&&evaluation.IsCompleted){var e=evaluation;evaluation=null;var profile=e.GetAwaiter().GetResult();if(disposed||stop.IsCancellationRequested)return;AudioProfileStore.Save(path,profile);report=profile.SetupReport??"";Enter(Phase.Completed,"音声の調整が完了しました．閉じて音声対話に接続してください．");return;}
+        if(evaluation!=null&&evaluation.IsCompleted){var e=evaluation;evaluation=null;var profile=e.GetAwaiter().GetResult();if(disposed||stop.IsCancellationRequested)return;CompleteMeasurement(profile);return;}
         double seconds=(Stopwatch.GetTimestamp()-phaseStart)/(double)Stopwatch.Frequency;if(seconds>(phase==Phase.Preparing?420:phase==Phase.Evaluating?180:Math.Max(25,target/(double)Rate+15))){stop.Cancel();Fail("処理が時間内に完了しませんでした．マイクまたはTTS接続を確認してください．");}
     }catch(Exception e){Fail(e is InvalidOperationException?e.Message:"音声調整に失敗しました（"+e.GetType().Name+"）．");}}}
     public void Observe(float[] m,float[] history,long start){lock(gate){try{rms=Power(m,0,m.Length);if(!Busy||phase==Phase.Preparing||phase==Phase.Evaluating)return;
@@ -101,10 +119,10 @@ public sealed partial class AudioSetup : IDisposable
         if(phase==Phase.RetryWait){if(elapsed>=target&&quietTail>=Rate/2)Guide();return;}
         if(phase==Phase.Guide){if(queued>=sound.Length&&elapsed>=target&&quietTail>=Rate/2)Countdown();return;}
         if(phase==Phase.Countdown){if(elapsed<target)return;if(stage==0)Enter(Phase.Measuring,"静かにしてください．",3*Rate);else if(stage==1)Enter(Phase.SpeechWait,"今から下の赤い文章を読んでください．",12*Rate);else Enter(Phase.Playing,stage==2?"静かにAIの音声を聞いてください．":stage==3?"まだ話さずに待ってください．":"AIの音声が終わるまで待ってください．",test.Length+(stage==4?0:2*Rate),test);return;}
-        if(phase==Phase.SpeechWait){if(stage==4)takes[stage].Add(m,history);voiceRun=rms>Math.Max(noise*4,1e-9)?voiceRun+1:0;if(voiceRun>=4){if(stage!=4)takes[stage].Add(m,history);else takes[stage].SpeechStart=takes[stage].Count-4*m.Length;Enter(Phase.Speaking,"普段の声で下の赤い文章を読んでください．読み終わったら繰り返してください．",6*Rate);}else if(elapsed>=target)Fail("声を検出できませんでした．入力マイクを確認してください．");return;}
+        if(phase==Phase.SpeechWait){if(stage==4)takes[stage].Add(m,history);voiceRun=rms>Math.Max(noise*4,1e-9)?voiceRun+1:0;if(voiceRun>=4){if(stage!=4)takes[stage].Add(m,history);else takes[stage].SpeechStart=takes[stage].Count-4*m.Length;Enter(Phase.Speaking,"普段の声で下の赤い文章を読んでください．時間が残っていれば繰り返してください．",(stage==1?NormalSpeechSeconds:6)*Rate);}else if(elapsed>=target)Fail("声を検出できませんでした．入力マイクを確認してください．");return;}
         var t=takes[stage];t.Add(m,history);
         if(stage==0&&elapsed>=target){noise=Power(t.Mic,0,t.Count);if(t.Clipped>24||noise>.01)Fail("周囲の音が大きすぎるか，マイク入力が過大です．");else Next();}
-        else if(stage==1){if(elapsed>=target){var powers=new List<double>();for(int i=0;i+Frame<=t.Count;i+=Frame){double p=Power(t.Mic,i,Frame);if(p>Math.Max(noise*4,1e-9))powers.Add(p);}powers.Sort();if(t.Clipped>24)Fail("マイク入力が大きすぎます．入力音量を下げてください．");else if(powers.Count<100&&target<10*Rate){target=10*Rate;message="発話量が不足しています．赤い文章をもう一度読んでください．";}else if(powers.Count<100)Fail("十分な発話が録音できませんでした．普段の声で再調整してください．");else{voice=powers[(int)((powers.Count-1)*.75)];Next();}}}
+        else if(stage==1){if(elapsed>=target){var powers=new List<double>();for(int i=0;i+Frame<=t.Count;i+=Frame){double p=Power(t.Mic,i,Frame);if(p>Math.Max(noise*4,1e-9))powers.Add(p);}powers.Sort();if(t.Clipped>24)Fail("マイク入力が大きすぎます．入力音量を下げてください．");else if(powers.Count<100&&target<NormalSpeechMaxSeconds*Rate){target=NormalSpeechMaxSeconds*Rate;message="発話量が不足しています．赤い文章をもう一度読んでください．";}else if(powers.Count<100)Fail("十分な発話が録音できませんでした．普段の声で再調整してください．");else{voice=powers[(int)((powers.Count-1)*.75)];Next();}}}
         else if(phase==Phase.Playing){
             if(stage==3&&elapsed>=3*Rate&&elapsed<Math.Min(test.Length-Rate,9*Rate))message="今から下の赤い文章を読んでください．時間が残っていれば繰り返してください．";else if(stage==3&&elapsed>=Math.Min(test.Length-Rate,9*Rate))message="話すのを止め，静かに待ってください．";
             if(elapsed>=target&&queued>=sound.Length&&quietTail>=Rate/2){if(stage==4){Enter(Phase.SpeechWait,"今から下の赤い文章を読んでください．",12*Rate);}else Next();}
@@ -130,5 +148,5 @@ public sealed partial class AudioSetup : IDisposable
         }catch(Exception e){notice="診断データを保存できませんでした（"+e.GetType().Name+"）．";}
         lock(gate){if(!disposed&&revision==measurementRevision)report=notice;}
     }
-    public void Dispose(){lock(gate){if(disposed)return;disposed=true;stop.Cancel();var pending=new List<Task>();if(loading!=null)pending.Add(loading);if(evaluation!=null)pending.Add(evaluation);if(pending.Count==0)stop.Dispose();else _=Task.WhenAll(pending).ContinueWith(t=>{_=t.Exception;stop.Dispose();},TaskScheduler.Default);if(phase!=Phase.Completed)Enter(Phase.Cancelled,"調整を中止しました．以前の設定は変更していません．");}}
+    public void Dispose(){lock(gate){if(disposed)return;disposed=true;pendingProfile=null;stop.Cancel();var pending=new List<Task>();if(loading!=null)pending.Add(loading);if(evaluation!=null)pending.Add(evaluation);if(pending.Count==0)stop.Dispose();else _=Task.WhenAll(pending).ContinueWith(t=>{_=t.Exception;stop.Dispose();},TaskScheduler.Default);if(phase!=Phase.Completed)Enter(Phase.Cancelled,"調整を中止しました．以前の設定は変更していません．");}}
 }

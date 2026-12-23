@@ -55,7 +55,7 @@ public sealed partial class TesterWindow
                 string.Join("\n",m.RecentEvents(8).Select(e=>EventLine(e,snapshot.EndTimestamp)))+"\n\n直近の送信イベント\n"+
                 string.Join("\n",m.RecentEvents(5,true).Select(e=>EventLine(e,snapshot.EndTimestamp)));
         }
-        string admission=engine==null?"最終／再現データ":engine.MicMuted?"マイクミュート":engine.AudioProcessing.ProfileLoadFailed?"未調整：半二重保護":engine.HalfDuplex?"半二重":"接続中";
+        string admission=engine==null?"最終／再現データ":engine.MicMuted?"マイクミュート":engine.AudioProcessing.ProfileBypassed?"診断：保存済み結果不使用・半二重保護":engine.AudioProcessing.ProfileLoadFailed?"未調整：半二重保護":engine.HalfDuplex?"半二重":"接続中";
         transport.Text=$"{admission} | PCM chunk: queue {snapshot.Queued} | sent {snapshot.Sent} | withheld {snapshot.Withheld} | drop {snapshot.Dropped} | clear {snapshot.Cleared} | monitor skip {snapshot.Skipped} | event skip {m.SkippedEvents}";
     }
     void UpdatePerformance()
