@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-> v0.2.4-dev1：Testerの計測機能を改善する開発版．DSPと既定値は維持する．[開発ノート](docs/TESTER-v024-dev1.ja.md) を参照．下記の公開UPMタグはv0.2.3のまま．
+> v0.2.4-dev2：Testerの状態管理・終了処理の簡素化．fix11のUIとDSPを維持する．[開発ノート](docs/TESTER-v024-dev2.ja.md) を参照．下記の公開UPMタグはv0.2.3のまま．
 
 [English](README.md)
 

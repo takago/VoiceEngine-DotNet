@@ -46,11 +46,4 @@ internal static class SetupQuality
         var parts=description.Split('\n',3);
         return parts.Length==3?parts[2]:"";
     }
-    internal static string? Assess(string report)
-    {
-        var rows=Rows(report);var overall=Overall(rows);
-        if(overall==null)return null;
-        string[] names={"エコー除去量","発話保持","エコー漏れ","冒頭欠落"};
-        return "参考評価："+overall+"\n"+string.Join("\n",rows.Take(4).Select((r,i)=>$"{names[i]} {r.Value}：{r.Grade}（{r.Target}を目安）"))+"\n発話保持・漏れ・欠落は合成評価です．実会話・音声認識の精度を保証しません．";
-    }
 }

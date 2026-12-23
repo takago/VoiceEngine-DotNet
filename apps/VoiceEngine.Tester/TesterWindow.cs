@@ -28,22 +28,26 @@ public sealed partial class TesterWindow : Window
     readonly TabControl tabs=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(100)};
     readonly string directory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VoiceEngine","aec");
-    UChatEngine? engine;DesktopAudio? audio;AudioMonitor? monitor;UChatSettings config=new();string lastProfile="",lastProfileDevice="";bool working,paused,closing,closeRequested,closeInProgress,offline;CancellationTokenSource? replayCancel;
+    UChatEngine? engine;DesktopAudio? audio;AudioMonitor? monitor;UChatSettings config=new();string lastProfile="",lastProfileDevice="";bool working,paused,closing,closeRequested,closeInProgress;
+    readonly CancellationTokenSource closeCancellation=new();
+    SessionKind session;
+    bool Offline=>session is SessionKind.Preview or SessionKind.Mic or SessionKind.Speaker or SessionKind.Setup;
+    SessionAccess Access=>new(session,PreviewReady,working,volumeWriteRunning,localCommandPending,closeRequested,PendingSetup!=null,previewDeviceChanged);
     readonly Process process=Process.GetCurrentProcess();
     public TesterWindow()
     {
-        Title="VoiceEngine Tester — v0.2.4-dev1";Width=1220;Height=850;MinWidth=760;MinHeight=620;
+        Title="VoiceEngine Tester — v0.2.4-dev2";Width=1220;Height=850;MinWidth=760;MinHeight=620;
         var header=Stack(refresh,Label("入力"),input,Label("出力"),output,connect,disconnect);header.Orientation=Orientation.Horizontal;header.Spacing=8;
         tabs.Items.Add(new TabItem{Header="モニター",Content=MonitorPanel()});tabs.Items.Add(new TabItem{Header="接続・パラメータ",Content=Scroll(SettingsPanel())});tabs.Items.Add(new TabItem{Header="音声調整",Content=AudioSetupPanel()});tabs.Items.Add(new TabItem{Header="診断・再現試験",Content=Scroll(Stack(Label("録音は明示的に有効化して接続してください．最後の60秒を保存します．"),saveTrace,skipProfile,Label("この設定は次のAEC会話接続1回だけ有効です．保存ファイルは変更せず，未調整時と同じ半二重保護を維持します．"),coreStatus,eventText,Label("診断WAVの共通stemを入力してください．再現試験はネットワークに接続しません．"),stem,replay,replayText))});
         var root=new Grid{RowDefinitions=new RowDefinitions("Auto,Auto,*,Auto"),Margin=new Thickness(12)};Add(root,header,0);Add(root,status,1);Add(root,tabs,2);Add(root,performance,3);Content=root;
-        refresh.Click+=async(_,_)=>await RefreshDevices();connect.Click+=async(_,_)=>await ConnectConversation();disconnect.Click+=async(_,_)=>await Stop();setup.Click+=async(_,_)=>await StartLocal("setup");testMic.Click+=async(_,_)=>await StartMicTest();testSpeaker.Click+=async(_,_)=>await StartLocal("Speech-like");retry.Click+=(_,_)=>{if(!working&&engine?.AudioProcessing.Diagnostic?.Setup?.RetryStage()==true)ShowSetupTop();};
+        refresh.Click+=async(_,_)=>await RefreshDevices();connect.Click+=async(_,_)=>await ConnectConversation();disconnect.Click+=async(_,_)=>await Stop();setup.Click+=async(_,_)=>await StartLocal(SessionKind.Setup);testMic.Click+=async(_,_)=>await StartLocal(SessionKind.Mic);testSpeaker.Click+=async(_,_)=>await StartLocal(SessionKind.Speaker);retry.Click+=(_,_)=>{if(!working&&engine?.AudioProcessing.Diagnostic?.Setup?.RetryStage()==true)ShowSetupTop();};
         send.Click+=(_,_)=>{if(engine?.SendText(message.Text??"")==true)message.Text="";};stopReply.Click+=(_,_)=>engine?.Interrupt();mute.Click+=(_,_)=>{if(engine is { } e){e.MicMuted=!e.MicMuted;mute.Content=e.MicMuted?"ミュート解除":"ミュート";}};pause.Click+=(_,_)=>{paused=!paused;pause.Content=paused?"表示再開":"表示停止";};
-        apply.Click+=(_,_)=>Safe(()=>{var c=ReadConfig();if(engine==null||offline)throw new InvalidOperationException("音声対話中のみ変更できます．");engine.AudioProcessing.RequestLiveTuning(new AudioLiveTuning(c.AecNearEndVadSensitivity,c.AecNearEndVadEnabled,c.AecHoldAdaptationOnDoubleTalk,c.AecLogEvents));status.Text="VAD・DTD・ログ設定を次の処理フレームから反映します．その他は再接続時に反映します．";});
-        saveSettings.Click+=(_,_)=>Safe(SaveConfig);saveTrace.Click+=async(_,_)=>await RunBusy(()=>{if(engine?.AudioProcessing.TraceEnabled!=true)throw new InvalidOperationException("診断録音が有効ではありません．");engine.AudioProcessing.SaveConversationTrace();});
+        apply.Click+=(_,_)=>Safe(()=>{var c=ReadConfig();if(engine==null||Offline)throw new InvalidOperationException("音声対話中のみ変更できます．");engine.AudioProcessing.RequestLiveTuning(new AudioLiveTuning(c.AecNearEndVadSensitivity,c.AecNearEndVadEnabled,c.AecHoldAdaptationOnDoubleTalk,c.AecLogEvents));status.Text="VAD・DTD・ログ設定を次の処理フレームから反映します．その他は再接続時に反映します．";});
+        saveSettings.Click+=(_,_)=>Safe(SaveConfig);saveTrace.Click+=async(_,_)=>await RunBusy(()=>{if(engine?.AudioProcessing.TraceEnabled!=true)throw new InvalidOperationException("診断録音が有効ではありません．");engine.AudioProcessing.SaveConversationTrace();return "診断録音の保存処理が終了しました．保存先を確認してください．";});
         saveDiagnostic.Click+=async(_,_)=>await SaveLocalDiagnostic();
-        replay.Click+=async(_,_)=>await Replay();timer.Tick+=(_,_)=>Tick();Opened+=(_,_)=>{LoadConfig();Refresh();timer.Start();};
+        replay.Click+=async(_,_)=>await Replay();timer.Tick+=async(_,_)=>await Tick();Opened+=(_,_)=>{LoadConfig();Refresh();timer.Start();};
         BindAudioControls();
-        Closing+=(_,e)=>{if(closing)return;e.Cancel=true;closeRequested=true;replayCancel?.Cancel();status.Text="終了処理中…";Buttons();_=FinishCloseIfReady();};
+        Closing+=async(_,e)=>{if(closing)return;e.Cancel=true;closeRequested=true;closeCancellation.Cancel();status.Text="終了処理中…";Buttons();await FinishCloseIfReady();};
     }
     static TextBox Box(string hint)=>new(){Watermark=hint,MinWidth=100};static Button Btn(string text)=>new(){Content=text};static TextBlock Label(string text)=>new(){Text=text,TextWrapping=Avalonia.Media.TextWrapping.Wrap,Margin=new Thickness(2)};
     static StackPanel Stack(params Control[] controls){var p=new StackPanel{Spacing=7};foreach(var c in controls)p.Children.Add(c);return p;}
@@ -60,26 +64,26 @@ public sealed partial class TesterWindow : Window
     void Safe(Action action){try{action();}catch(Exception ex){status.Text=Error(ex);}}
     static string Error(Exception ex)=>ex is DllNotFoundException?"PortAudioが見つかりません（libportaudio2 / portaudio.dll）．":ex is FormatException?"設定またはデータ形式を確認してください．":ex is InvalidOperationException||ex is IOException?ex.GetType().Name+": "+(ex.Message.Length<250&&!ex.Message.Contains("://")?ex.Message:"処理を完了できません．"):ex.GetType().Name+": 処理を完了できません．";
     async Task RefreshDevices(){
-        if(PendingSetup!=null||working||volumeWriteRunning||closeRequested)return;
+        if(!Access.SwitchDevice)return;
         if(PreviewReady&&!await Stop(keepDiagnostic:true))return;
-        if(engine!=null)return;
+        if(!Access.Idle)return;
         previewRetryRequired=false;previewDeviceChanged=false;Refresh();
     }
     async Task ConnectConversation(){
-        if(PendingSetup!=null||working||volumeWriteRunning||closeRequested)return;
+        if(!Access.SwitchDevice)return;
         if(PreviewReady&&!await Stop(keepDiagnostic:true))return;
-        if(engine==null)await Start(false);
+        if(Access.Idle)await Start(SessionKind.Conversation);
     }
     async Task FinishCloseIfReady(){
-        if(!closeRequested||closeInProgress||working||volumeWriteRunning)return;
+        if(!closeRequested||closeInProgress||working||volumeWriteRunning||localCommandPending)return;
         closeInProgress=true;timer.Stop();
         try{await Stop();ForgetLocalDiagnostic();}
         catch(Exception ex){status.Text=Error(ex);}
-        finally{closing=true;process.Dispose();Close();}
+        finally{closing=true;closeCancellation.Dispose();process.Dispose();Close();}
     }
-    async Task Start(bool calibration,string kind="setup"){
-        if(PendingSetup!=null||working||volumeWriteRunning||closeRequested||engine!=null)return;
-        bool preview=calibration&&kind=="preview",deviceStarted=false;
+    async Task Start(SessionKind kind){
+        if(!Access.Idle||engine!=null)return;
+        bool calibration=kind!=SessionKind.Conversation,preview=kind==SessionKind.Preview,deviceStarted=false;
         working=true;Buttons();UChatEngine? e=null;DesktopAudio? a=null;
         try{
             if(calibration){
@@ -87,7 +91,7 @@ public sealed partial class TesterWindow : Window
                 ClearSetupWaves();
             }
             // Raw local level/mic/speaker tests do not depend on Realtime or AEC form fields.
-            var c=calibration&&kind!="setup"?new UChatSettings():ReadConfig();
+            var c=calibration&&kind!=SessionKind.Setup?new UChatSettings():ReadConfig();
             if(calibration)c=c.WithAudioMode(UChatAudioMode.AecFullDuplex);else c.Endpoint();
             var i=input.SelectedItem as DesktopDevice??throw new InvalidOperationException("入力デバイスを選択してください．");
             var o=output.SelectedItem as DesktopDevice??throw new InvalidOperationException("出力デバイスを選択してください．");
@@ -97,30 +101,42 @@ public sealed partial class TesterWindow : Window
             var mon=new AudioMonitor();e=new UChatEngine(c);e.AudioProcessing.Monitor=mon;if(calibration)e.AudioProcessing.Diagnostic=new AudioDiagnostic();a=new DesktopAudio(e);var localA=a;
             bool bypass=!calibration&&c.AudioMode==UChatAudioMode.AecFullDuplex&&skipProfile.IsChecked==true;
             await Task.Run(()=>localA.Start(i.Index,o.Index,directory,bypass));deviceStarted=true;
-            if(closeRequested)throw new OperationCanceledException("終了要求");
-            if(calibration){var diag=e.AudioProcessing.Diagnostic!;if(kind=="setup")diag.BeginSetup(tts,c,true);else if(!preview&&!diag.Start(kind))throw new InvalidOperationException("診断開始失敗");}
-            else {var connectTask=e.ConnectAsync();try{await connectTask.WaitAsync(TimeSpan.FromSeconds(30));}catch{throw new InvalidOperationException("Realtime接続に失敗しました．URL・モデル・認証・ネットワークを確認してください．");}}
-            // Finish potentially failing I/O before publishing ownership to the UI.
+            closeCancellation.Token.ThrowIfCancellationRequested();
+            if(calibration){var diag=e.AudioProcessing.Diagnostic!;if(kind==SessionKind.Setup)diag.BeginSetup(tts,c,true);else if(!preview&&!diag.Start(DiagnosticKind(kind)))throw new InvalidOperationException("診断開始失敗");}
+            else {var connectTask=e.ConnectAsync();try{await connectTask.WaitAsync(TimeSpan.FromSeconds(30),closeCancellation.Token);}catch(OperationCanceledException) when(closeRequested){throw;}catch{throw new InvalidOperationException("Realtime接続に失敗しました．URL・モデル・認証・ネットワークを確認してください．");}}
+            closeCancellation.Token.ThrowIfCancellationRequested();
+            // Publish ownership only after the device and connection have started.
             var profile=a.ProfilePath;
             ClearMonitorView();if(!calibration)ClearSetupWaves();
-            engine=e;audio=a;monitor=mon;localKind=calibration?kind:"";micAutoPlayPending=calibration&&kind=="Mic";offline=calibration;
+            engine=e;audio=a;monitor=mon;session=kind;micAutoPlayPending=kind==SessionKind.Mic;
             lastProfile=profile;lastProfileDevice=a.DeviceDescription;RefreshProfileSummary();
             if(bypass)skipProfile.IsChecked=false;
             status.Text=(calibration?"ローカル音声（会話未接続） | ":"会話接続中 | ")+a.DeviceDescription;
-            paused=false;pause.Content="表示停止";
+            paused=false;pause.Content="表示停止";mute.Content="ミュート";
         }catch(Exception ex){
-            string failure=Error(ex);
-            // Release both resources even if the first cleanup itself throws.
-            try{if(a!=null)await Task.Run(a.Dispose);}catch(Exception cleanup){failure+="\n音声解放: "+Error(cleanup);}
-            try{e?.Dispose();}catch(Exception cleanup){failure+="\nセッション解放: "+Error(cleanup);}
-            engine=null;audio=null;offline=false;localKind="";micAutoPlayPending=false;
+            string failure=closeRequested?"終了要求により開始を中止しました．":Error(ex);
+            try{await ReleaseSession(a,e,false);}catch(Exception cleanup){failure+="\n解放: "+Error(cleanup);}
+            engine=null;audio=null;session=SessionKind.None;micAutoPlayPending=false;
             if(calibration&&(preview||!deviceStarted))previewRetryRequired=true;
             status.Text=failure;if(calibration)setupText.Text=failure;
         }finally{working=false;Buttons();}
     }
+    static async Task ReleaseSession(DesktopAudio? a,UChatEngine? e,bool retainSetup)
+    {
+        try{
+            await Task.Run(()=>{
+                try{if(retainSetup)a?.DisposeKeepingFinishedSetup();else a?.Dispose();}
+                finally{e?.Dispose();}
+            });
+        }finally{
+            // Dispose requests cancellation; Completion represents the actual transport exit.
+            if(e!=null)try{await e.Completion.WaitAsync(TimeSpan.FromSeconds(5));}
+            catch(TimeoutException){throw new InvalidOperationException("Realtime通信の終了を確認できませんでした．");}
+        }
+    }
     async Task<bool> Stop(string? localResult=null,bool keepDiagnostic=false){
         if(working)return false;
-        bool wasOffline=offline;
+        bool wasOffline=Offline;
         var a=audio;var e=engine;var d=e?.AudioProcessing.Diagnostic;
         working=true;Buttons();
         try{
@@ -130,9 +146,9 @@ public sealed partial class TesterWindow : Window
                 setupWaveTime.Text+=" | 停止時の波形";
             }
         }catch(Exception ex){status.Text=Error(ex);}
-        audio=null;engine=null;localKind="";micAutoPlayPending=false;
+        audio=null;engine=null;micAutoPlayPending=false;
         try{
-            await Task.Run(()=>{try{if(keepDiagnostic&&d?.Setup is { Busy:false })a?.DisposeKeepingFinishedSetup();else a?.Dispose();}finally{e?.Dispose();}});
+            await ReleaseSession(a,e,keepDiagnostic&&d?.Setup is { Busy:false });
             if(wasOffline&&keepDiagnostic)RetainLocalDiagnostic(d);
             if(PendingSetup!=null)tabs.SelectedIndex=2;
             RefreshProfileSummary();
@@ -143,23 +159,22 @@ public sealed partial class TesterWindow : Window
             if(wasOffline)previewRetryRequired=true;
             status.Text=Error(ex);if(wasOffline)setupText.Text=status.Text;
             return false;
-        }finally{working=false;offline=false;Buttons();}
+        }finally{session=SessionKind.None;working=false;Buttons();}
     }
-    async Task RunBusy(Action action){if(working)return;working=true;Buttons();try{await Task.Run(action);status.Text="処理完了（保存結果は診断状態を確認）．";}catch(Exception ex){status.Text=Error(ex);}finally{working=false;Buttons();}}
-    async Task Replay(){if(PendingSetup!=null||working||engine!=null)return;working=true;Buttons();try{var c=ReadConfig();string path=stem.Text?.Trim()??"";if(path.EndsWith("-mic.wav",StringComparison.OrdinalIgnoreCase))path=path[..^8];if(path.Length==0)throw new InvalidOperationException("診断ファイルstemを指定してください．");var m=new AudioMonitor();monitor=m;ClearMonitorView();paused=false;pause.Content="表示停止";replayCancel=new();string dest=path+"-replay-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff")+".wav";replayText.Text=await Task.Run(()=>TraceReplay.Run(path,dest,c,m,replayCancel.Token));}catch(Exception ex){replayText.Text=Error(ex);}finally{replayCancel?.Dispose();replayCancel=null;working=false;Buttons();}}
+    async Task RunBusy(Func<string> action){if(working||closeRequested)return;working=true;Buttons();try{status.Text=await Task.Run(action);}catch(Exception ex){status.Text=Error(ex);}finally{working=false;Buttons();}}
+    async Task Replay(){if(!Access.Idle)return;working=true;Buttons();try{var c=ReadConfig();string path=stem.Text?.Trim()??"";if(path.EndsWith("-mic.wav",StringComparison.OrdinalIgnoreCase))path=path[..^8];if(path.Length==0)throw new InvalidOperationException("診断ファイルstemを指定してください．");var m=new AudioMonitor();monitor=m;ClearMonitorView();paused=false;pause.Content="表示停止";string dest=path+"-replay-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff")+".wav";replayText.Text=await Task.Run(()=>TraceReplay.Run(path,dest,c,m,closeCancellation.Token));}catch(Exception ex){replayText.Text=Error(ex);}finally{working=false;Buttons();}}
     void Buttons(){
-        bool idle=PendingSetup==null&&!working&&!volumeWriteRunning&&!localCommandPending&&!closeRequested&&engine==null;
-        replay.IsEnabled=idle;
-        skipProfile.IsEnabled=idle||CanUsePreview;
-        connect.IsEnabled=refresh.IsEnabled=input.IsEnabled=output.IsEnabled=idle||CanUsePreview;
-        disconnect.IsEnabled=!working&&!closeRequested&&engine!=null&&!offline;
+        var access=Access;
+        replay.IsEnabled=access.Idle;
+        skipProfile.IsEnabled=connect.IsEnabled=refresh.IsEnabled=input.IsEnabled=output.IsEnabled=access.SwitchDevice;
+        disconnect.IsEnabled=!working&&!closeRequested&&engine!=null&&!Offline;
         saveTrace.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.TraceEnabled==true;
-        apply.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.Mode==UChatAudioMode.AecFullDuplex&&!offline;
+        apply.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.Mode==UChatAudioMode.AecFullDuplex&&!Offline;
         retry.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.Diagnostic?.Setup?.CanRetryStage==true;
         saveDiagnostic.IsEnabled=!working&&!volumeWriteRunning&&!localCommandPending&&!closeRequested&&CanSaveLocalDiagnostic;
         send.IsEnabled=stopReply.IsEnabled=mute.IsEnabled=!working&&!closeRequested&&engine?.Connected==true;
         saveSettings.IsEnabled=!working&&!closeRequested;
-        UpdateAudioControlButtons(idle);
+        UpdateAudioControlButtons(access);
     }
     void ClearSetupReading(){setupReading.IsVisible=false;setupReading.Text="";setupDetail.Text="";}
     void UpdateSetupView(AudioDiagnostic d)
@@ -175,36 +190,36 @@ public sealed partial class TesterWindow : Window
             setupText.Text=$"{d.Instruction}\n{d.Timer} | {d.Meter}\n{d.Status}";
         }
     }
-    void Tick(){
-        try{Update();}
+    async Task Tick(){
+        try{await Update();}
         catch(Exception ex){
             string fault="Tester表示: "+Error(ex);status.Text=fault;
-            if(offline)previewRetryRequired=true;
-            if(engine!=null&&!working)_=StopAfterFault(fault,offline);
+            if(Offline)previewRetryRequired=true;
+            if(engine!=null&&!working)await StopAfterFault(fault,Offline);
             else if(!working){previewRetryRequired=true;setupText.Text=fault;}
         }
     }
-    void Update(){
-        if(closeRequested){_=FinishCloseIfReady();return;}
+    async Task Update(){
+        if(closeRequested){await FinishCloseIfReady();return;}
         Buttons();
         if(audio is { } a&&!string.IsNullOrEmpty(a.Fault)&&!working){
-            string fault=a.Fault;bool local=offline;
+            string fault=a.Fault;bool local=Offline;
             if(local)previewRetryRequired=true;
-            _=StopAfterFault(fault,local);return;
+            await StopAfterFault(fault,local);return;
         }
         if(engine is { } e){
             coreStatus.Text=e.AudioProcessing.Status;
             if(e.AudioProcessing.Mode!=UChatAudioMode.AecFullDuplex)metrics.Text="AEC無効モード：4波形モニターはAECモードで有効です．";
-            if(!offline&&!e.Connected&&!working){_=StopAfterFault("Realtimeセッション終了",false);return;}
+            if(!Offline&&!e.Connected&&!working){await StopAfterFault("Realtimeセッション終了",false);return;}
             dialog.Text=$"ユーザ：{e.UserText}\nAI：{e.AssistantText}";
-            if(offline&&localKind!="preview"&&e.AudioProcessing.Diagnostic is { } d){UpdateSetupView(d);if(!working&&AdvanceLocalTest(d))return;}
+            if(Offline&&session!=SessionKind.Preview&&e.AudioProcessing.Diagnostic is { } d){UpdateSetupView(d);if(!working&&await AdvanceLocalTest(d))return;}
         }
         if(monitor is { } m){
             if(tabs.SelectedIndex==2&&engine!=null)UpdateSetupWaves(m);
             else if(!paused&&(tabs.SelectedIndex==0||tabs.SelectedIndex==3))UpdateMonitor(m);
         }
         UpdatePerformance();
-        _=ReconcilePreview();
+        await ReconcilePreview();
     }
     async Task StopAfterFault(string fault,bool local){
         if(await Stop(local?fault:null))status.Text=fault;

@@ -1,5 +1,11 @@
 # v0.2.2 (development prerelease)
 
+## v0.2.4-dev2 (development candidate)
+
+- Consolidate Tester session kinds and command permissions; remove obsolete text-only quality assessment.
+- Share device/session cleanup and observe timer-driven asynchronous transitions. Cancel Realtime connection/replay waits on window close.
+- Keep fix11 setup layout, profile approval, grading thresholds and DSP unchanged. Add permission regression cases; local build and device verification required.
+
 ## v0.2.4-dev1 (development)
 
 - Timestamp-based Tester waveforms, gap indicators, per-frame RMS/peak, effective tuning, memory and bounded event histories.

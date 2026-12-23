@@ -4,12 +4,11 @@ using VoiceEngine.Tester;
 using MotionAI.DotNet.UChat;
 static void Require(bool ok,string msg){if(!ok)throw new Exception(msg);}
 const string sampleQuality="ERLE 29.8 dB（雑音補正参考 20.3 dB） / 遅延 68.8 ms / 相関 0.52\nVAD感度 0.55 / 先読み 80 ms / 最終PCMの発話保持 45% / エコー漏れ 0% / 冒頭欠落 170 ms（合成評価）";
-var assessment=SetupQuality.Assess(sampleQuality)??throw new Exception("quality report parsed");
-Require(assessment.Contains("エコー除去量 29.8 dB：良好")||assessment.Contains("エコー除去量 29,8 dB：良好"),"ERLE good");
-Require(assessment.Contains("発話保持 45%：要改善")&&assessment.Contains("冒頭欠落 170 ms：要改善"),"speech and onset warnings");
-Require(SetupQuality.Assess(sampleQuality.Replace("29.8","29,8").Replace("45%","45 %"))!=null,"culture variants");
-Require(SetupQuality.Assess("ERLE 30 dB") == null&&SetupQuality.Assess(sampleQuality.Replace("45%","145%"))==null,"unknown or invalid report ungraded");
-Require(SetupQuality.Assess(sampleQuality.Replace("45%","85%").Replace("170 ms","30 ms"))!.Contains("参考指標は良好"),"all good");
+string? Grade(string report)=>SetupQuality.Overall(SetupQuality.Rows(report));
+Require(Grade(sampleQuality)?.StartsWith("要改善")==true,"poor speech and onset warnings");
+Require(Grade(sampleQuality.Replace("29.8","29,8").Replace("45%","45 %"))==Grade(sampleQuality),"culture variants");
+Require(Grade("ERLE 30 dB")==null&&Grade(sampleQuality.Replace("45%","145%"))==null,"unknown or invalid report ungraded");
+Require(Grade(sampleQuality.Replace("45%","85%").Replace("170 ms","30 ms"))!.Contains("参考指標は良好"),"all good");
 var tableRows=SetupQuality.Rows(sampleQuality+"\n同時発話区間の有音 1670 ms（実測，正解ラベルなし）");
 Require(tableRows.Length==10&&tableRows[0].Value=="29.8 dB"&&tableRows[0].Grade=="良好"&&tableRows[1].Grade=="要改善"&&tableRows[3].Grade=="要改善","comparison rows match grades");
 Require(tableRows[4].Value=="20.3 dB"&&tableRows[5].Value=="68.8 ms"&&tableRows[6].Value=="0.52"&&tableRows[7].Value=="0.55"&&tableRows[8].Value=="80 ms"&&tableRows[9].Value=="1670 ms","supplementary metrics parsed");
@@ -86,13 +85,13 @@ for(int run=0;run<2;run++){
 }
 Require(diag.Start("Mic")&&!diag.HasRecording,"new recording clears previous take");
 // Finite local tests return to preview after terminal completion.
-Require(LocalTestFlow.Next("preview","Idle",false)==LocalTestAction.Wait,"preview stays active");
-Require(LocalTestFlow.Next("Mic","Speak",true)==LocalTestAction.Wait,"capture waits");
-Require(LocalTestFlow.Next("Mic","Done",true)==LocalTestAction.Play,"recording completion triggers playback");
-Require(LocalTestFlow.Next("Mic","Playback",false)==LocalTestAction.Wait,"playback not interrupted");
-Require(LocalTestFlow.Next("Mic","Done",false)==LocalTestAction.Finish,"playback completion");
-Require(LocalTestFlow.Next("Mic","Failed",true)==LocalTestAction.Finish,"failed capture never plays");
-Require(LocalTestFlow.Next("Speech-like","Done",false)==LocalTestAction.Finish,"speaker test completion");
+Require(LocalTestFlow.Next(SessionKind.Preview,"Idle",false)==LocalTestAction.Wait,"preview stays active");
+Require(LocalTestFlow.Next(SessionKind.Mic,"Speak",true)==LocalTestAction.Wait,"capture waits");
+Require(LocalTestFlow.Next(SessionKind.Mic,"Done",true)==LocalTestAction.Play,"recording completion triggers playback");
+Require(LocalTestFlow.Next(SessionKind.Mic,"Playback",false)==LocalTestAction.Wait,"playback not interrupted");
+Require(LocalTestFlow.Next(SessionKind.Mic,"Done",false)==LocalTestAction.Finish,"playback completion");
+Require(LocalTestFlow.Next(SessionKind.Mic,"Failed",true)==LocalTestAction.Finish,"failed capture never plays");
+Require(LocalTestFlow.Next(SessionKind.Speaker,"Done",false)==LocalTestAction.Finish,"speaker test completion");
 Require(!LocalTestFlow.FinishSetup(true,false)&&!LocalTestFlow.FinishSetup(false,true)&&LocalTestFlow.FinishSetup(false,false),"setup completion / retry policy");
 // Coalesce drag updates independently; new values during a write are not lost.
 var volumeQueue=new VolumeChangeQueue();
@@ -116,4 +115,18 @@ Require(PreviewPolicy.Next(false,false,true,false,false,false)==PreviewAction.No
 Require(PreviewPolicy.Next(true,true,false,false,false,false)==PreviewAction.None,"startup/stop/volume/close in progress prevents new open");
 Require(PreviewPolicy.Next(false,true,true,true,false,false)==PreviewAction.None,"busy transition prevents concurrent close");
 Require(PreviewPolicy.Next(true,false,false,false,true,false)==PreviewAction.None,"fault does not loop reopen");
+// Exhaustively check permission combinations, including queued tests and closing.
+foreach(SessionKind kind in Enum.GetValues<SessionKind>())
+for(int bits=0;bits<64;bits++){
+    bool working=(bits&1)!=0,writing=(bits&2)!=0,waiting=(bits&4)!=0,closing=(bits&8)!=0,pending=(bits&16)!=0,changed=(bits&32)!=0;
+    bool preview=kind==SessionKind.Preview, idle=kind==SessionKind.None;
+    var access=new SessionAccess(kind,preview,working,writing,waiting,closing,pending,changed);
+    bool available=!working&&!closing&&!pending;
+    Require(access.Idle==(available&&!writing&&!waiting&&idle),"idle permission");
+    Require(access.SwitchDevice==(available&&!writing&&!waiting&&(idle||preview&&!changed)),"switch permission");
+    Require(access.Test==(available&&!waiting&&!changed&&(idle||preview)),"test permission");
+    Require(access.Volume==(available&&!changed&&(idle||preview)),"volume permission");
+}
+Require(!new SessionAccess(SessionKind.Preview,false,false,false,false,false,false,false).Test,"unready preview cannot test");
+Require(LocalTestFlow.Next(SessionKind.Conversation,"Done",true)==LocalTestAction.Wait,"conversation never advances local test");
 Console.WriteLine("Tester monitor, live tuning, offline replay, audio controls: PASS");

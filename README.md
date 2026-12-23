@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-> v0.2.4-dev1: Tester telemetry improvements; unchanged DSP and defaults. See [development notes](docs/TESTER-v024-dev1.ja.md). Use local development packages; the published UPM tag below remains v0.2.3.
+> v0.2.4-dev2: Tester state/lifecycle simplification; fix11 UI and DSP unchanged. See [development notes](docs/TESTER-v024-dev2.ja.md). The published UPM tag below remains v0.2.3.
 
 [日本語](README.ja.md)
 

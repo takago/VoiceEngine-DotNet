@@ -1,3 +1,3 @@
-# v0.2.4-dev1 (local development candidate, not published)
+# v0.2.4-dev2 (local development candidate, not published)
 
-Tester telemetry and diagnostics: timestamp-aware waveform and flags, gaps, RMS/peak, current tuning, process memory, and bounded transport/control event histories. DSP algorithms, defaults, calibration policy and audio transport behavior are unchanged. Tests extend telemetry, PCM parity and existing diagnostic CSV coverage. Android app IDs and standalone package identities are retained; version is prerelease `0.2.4-dev1`. Local builds and runtime verification are required. Do not publish debug-signed APKs or private settings/recordings. No new UPM tag is published.
+Tester internal simplification based on dev1 fix11. Session kinds and command permissions are consolidated; startup/stop share cleanup; closing cancels connection and WAV replay waits. The fix11 setup UI, calibration/profile format, Core DSP, audio adapters and Android app IDs are unchanged (package version metadata only). Existing tests plus permission regression cases require local execution. No new public UPM tag or APK is published. See docs/TESTER-v024-dev2.ja.md.

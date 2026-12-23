@@ -21,7 +21,6 @@ public sealed partial class TesterWindow
     bool volumeWriteRunning,volumeUpdatingDisplay,volumeWriteFailed,localCommandPending;
     Task volumeFlushTask=Task.CompletedTask;
     PulseVolumeState? sourceState,sinkState;
-    string localKind="";
     bool micAutoPlayPending;
     AudioDiagnostic? lastLocalDiagnostic;
     AudioSetup? PendingSetup=>lastLocalDiagnostic?.Setup is { HasPendingProfile:true } s?s:null;
@@ -92,7 +91,7 @@ public sealed partial class TesterWindow
     void UpdateSetupWaves(AudioMonitor m)
     {
         var snapshot=m.Snapshot(5,600);
-        if(snapshot.Frames.Length==0){if(!offline)setupWaveTime.Text="現在の会話モードでは波形を取得できません．";return;}
+        if(snapshot.Frames.Length==0){if(!Offline)setupWaveTime.Text="現在の会話モードでは波形を取得できません．";return;}
         for(int i=0;i<2;i++){
             setupWaves[i].Update(snapshot);
             setupWaveLabels[i].Text=(i==0?"MIC マイク入力":"REF 再生参照（OS音量適用前）")+"  |  "+Level(snapshot.LatestLevels[i]);
@@ -117,8 +116,8 @@ public sealed partial class TesterWindow
         (source?sourcePercent:sinkPercent).Text=state==null?"—":$"{(source?sourceVolume:sinkVolume).Value:F0}%";
     }
     // Only offline idle preview permits changes while the device is open.
-    bool CanChangeVolume=>PendingSetup==null&&!working&&!closeRequested&&!previewDeviceChanged&&(engine==null||PreviewReady);
-    bool PreviewReady=>offline&&localKind=="preview"&&engine?.AudioProcessing.Diagnostic is { } d&&!d.Busy&&d.Setup==null;
+    bool CanChangeVolume=>Access.Volume;
+    bool PreviewReady=>session==SessionKind.Preview&&engine?.AudioProcessing.Diagnostic is { } d&&!d.Busy&&d.Setup==null;
     bool UsesPulse(bool source)=>OperatingSystem.IsLinux()&&PulseAudioVolume.IsDefaultDevice((source?input:output).SelectedItem as DesktopDevice,source);
     void InvalidateVolumes(){sourceState=sinkState=null;volumeUpdatingDisplay=true;try{sourceVolume.Value=sinkVolume.Value=0;}finally{volumeUpdatingDisplay=false;}sourcePercent.Text=sinkPercent.Text="—";sourceVolumeInfo.Text=sinkVolumeInfo.Text="未取得";volumeStatus.Text="";Buttons();}
     void DeviceSelectionChanged(){
@@ -148,7 +147,7 @@ public sealed partial class TesterWindow
     }
     async Task ReadVolumes()
     {
-        if(!CanChangeVolume||volumeWriteRunning)return;
+        if(!Access.Exclusive||!CanChangeVolume)return;
         volumeReadRequested=false;
         bool source=UsesPulse(true),sink=UsesPulse(false);if(!source&&!sink)return;
         working=true;localState.Text="OS音量を取得しています…";Buttons();sourceState=sinkState=null;UpdateVolumePercent(true);UpdateVolumePercent(false);var errors=new List<string>();
@@ -192,9 +191,7 @@ public sealed partial class TesterWindow
             }
         }finally{volumeWriteRunning=false;Buttons();}
     }
-    bool CanUsePreview=>!working&&!volumeWriteRunning&&!localCommandPending&&!closeRequested&&PreviewReady&&!previewDeviceChanged;
-    bool CanRequestTest=>PendingSetup==null&&!working&&!localCommandPending&&!closeRequested&&!previewDeviceChanged&&(engine==null||PreviewReady);
-    void UpdateAudioControlButtons(bool idle)
+    void UpdateAudioControlButtons(SessionAccess access)
     {
         var pending=PendingSetup;
         if(decisionPanel!=null){
@@ -212,9 +209,9 @@ public sealed partial class TesterWindow
         bool source=CanChangeVolume&&UsesPulse(true),sink=CanChangeVolume&&UsesPulse(false);
         readVolume.IsEnabled=!volumeWriteRunning&&!localCommandPending&&(source||sink);sourceVolume.IsEnabled=source&&!localCommandPending&&sourceState!=null;sinkVolume.IsEnabled=sink&&!localCommandPending&&sinkState!=null;
         retryPreview.IsVisible=previewRetryRequired&&engine==null;
-        retryPreview.IsEnabled=idle;
-        testMic.IsEnabled=setup.IsEnabled=testSpeaker.IsEnabled=CanRequestTest;
-        stopLocal.IsVisible=offline&&localKind!="preview"&&engine!=null;
+        retryPreview.IsEnabled=access.Idle;
+        testMic.IsEnabled=setup.IsEnabled=testSpeaker.IsEnabled=access.Test;
+        stopLocal.IsVisible=Offline&&session!=SessionKind.Preview&&engine!=null;
         stopLocal.IsEnabled=!working&&!closeRequested&&stopLocal.IsVisible;
         stopLocal.Content=engine?.AudioProcessing.Diagnostic?.Setup is { Busy:false }?"音声調整を終了":"テスト中止";
         if(closeRequested)localState.Text="終了処理中…";
@@ -225,22 +222,22 @@ public sealed partial class TesterWindow
         else if(previewRetryRequired&&engine==null)localState.Text="音声デバイスを開始できませんでした．再試行できます．";
         else if(previewDeviceChanged)localState.Text="デバイス変更を反映中…";
         else if(PreviewReady)localState.Text="マイク入力を表示中（録音保存・サーバ送信なし）";
-        else if(offline&&engine!=null)localState.Text="ローカル音声テスト実行中";
+        else if(Offline&&engine!=null)localState.Text="ローカル音声テスト実行中";
         else if(engine!=null)localState.Text="会話中：会話の波形を表示します．テストは会話終了後に実行できます．";
         else localState.Text="音声デバイス停止中";
     }
     async Task ReconcilePreview()
     {
         ObserveSetupTab();
-        if(PendingSetup!=null)return;
-        var action=PreviewPolicy.Next(tabs.SelectedIndex==2,working||volumeWriteRunning||localCommandPending||closeRequested,engine!=null,PreviewReady,previewRetryRequired,previewDeviceChanged);
+        var access=Access;
+        var action=PreviewPolicy.Next(tabs.SelectedIndex==2,!access.Exclusive,engine!=null,PreviewReady,previewRetryRequired,previewDeviceChanged);
         if(action==PreviewAction.Close){previewDeviceChanged=false;await Stop(keepDiagnostic:true);return;}
-        if(action==PreviewAction.Open){await Start(true,"preview");return;}
-        if(tabs.SelectedIndex==2&&volumeReadRequested&&CanChangeVolume&&!volumeWriteRunning)await ReadVolumes();
+        if(action==PreviewAction.Open){await Start(SessionKind.Preview);return;}
+        if(tabs.SelectedIndex==2&&volumeReadRequested&&Access.Exclusive&&CanChangeVolume)await ReadVolumes();
     }
-    async Task StartLocal(string kind)
+    async Task StartLocal(SessionKind kind)
     {
-        if(!CanRequestTest)return;
+        if(!Access.Test)return;
         ShowSetupTop();
         if(volumeWriteRunning){
             localCommandPending=true;Buttons();
@@ -250,13 +247,13 @@ public sealed partial class TesterWindow
             if(closeRequested)return;
             if(volumeWriteFailed){setupText.Text="OS音量の反映に失敗したため，テストを開始しませんでした．音量を確認してください．";return;}
         }
-        if(!CanRequestTest)return;
+        if(!Access.Test)return;
         if(PreviewReady&&engine?.AudioProcessing.Diagnostic is { } d){
-            if(kind!="setup"){
+            if(kind!=SessionKind.Setup){
                 // Reuse the running duplex stream. No PortAudio close/open for each take.
                 try{
-                    if(!d.Start(kind))throw new InvalidOperationException("テストを開始できません．");
-                    ClearResultComparison();ForgetLocalDiagnostic();localKind=kind;micAutoPlayPending=kind=="Mic";
+                    if(!d.Start(DiagnosticKind(kind)))throw new InvalidOperationException("テストを開始できません．");
+                    ClearResultComparison();ForgetLocalDiagnostic();session=kind;micAutoPlayPending=kind==SessionKind.Mic;
                     ClearSetupReading();setupText.Text="テストを開始しました．";Buttons();
                 }catch(Exception ex){setupText.Text=Error(ex);Buttons();}
                 return;
@@ -264,53 +261,53 @@ public sealed partial class TesterWindow
             // Calibration needs the latest AEC settings and a separate retained diagnostic.
             if(!await Stop(keepDiagnostic:true))return;
         }
-        if(engine==null&&!working)await Start(true,kind);
+        if(Access.Idle)await Start(kind);
     }
-    async Task StartMicTest()=>await StartLocal("Mic");
-    void FinishSimpleTest(string result)
+    static string DiagnosticKind(SessionKind kind)=>kind switch { SessionKind.Mic=>"Mic", SessionKind.Speaker=>"Speech-like", _=>throw new ArgumentOutOfRangeException(nameof(kind)) };
+    async Task FinishSimpleTest(string result)
     {
         micAutoPlayPending=false;
         ClearSetupReading();setupText.Text=result;
-        localKind="preview";
-        if(tabs.SelectedIndex!=2)_=Stop(keepDiagnostic:true);
+        session=SessionKind.Preview;
+        if(tabs.SelectedIndex!=2)await Stop(keepDiagnostic:true);
         else Buttons();
     }
-    bool AdvanceLocalTest(AudioDiagnostic d)
+    async Task<bool> AdvanceLocalTest(AudioDiagnostic d)
     {
         if(d.Setup is { } s){
             // A retryable failure retains the live device so the stage can be retried.
             if(!LocalTestFlow.FinishSetup(s.Busy,s.CanRetryStage))return false;
-            _=Stop(s.HasPendingProfile?s.Instruction:s.Instruction+"\n"+s.Report,true);
+            await Stop(s.HasPendingProfile?s.Instruction:s.Instruction+"\n"+s.Report,true);
             return true;
         }
-        var action=LocalTestFlow.Next(localKind,d.Phase,micAutoPlayPending);
+        var action=LocalTestFlow.Next(session,d.Phase,micAutoPlayPending);
         if(action==LocalTestAction.Play){
             // Consume before Play(), so returning to Done cannot replay again.
             micAutoPlayPending=false;
             if(d.HasRecording&&d.Play())return false;
-            FinishSimpleTest("マイクテスト：録音を再生できませんでした．\n"+d.Status);
+            await FinishSimpleTest("マイクテスト：録音を再生できませんでした．\n"+d.Status);
             return true;
         }
         if(action!=LocalTestAction.Finish)return false;
-        FinishSimpleTest((d.Phase=="Done"?(localKind=="Mic"?"マイクテスト完了（録音・再生終了）":"スピーカーテスト完了（試験音再生終了）"):"テスト失敗")+"\n"+d.Status);
+        await FinishSimpleTest((d.Phase=="Done"?(session==SessionKind.Mic?"マイクテスト完了（録音・再生終了）":"スピーカーテスト完了（試験音再生終了）"):"テスト失敗")+"\n"+d.Status);
         return true;
     }
     async Task EndLocal()
     {
-        if(working||!offline||engine?.AudioProcessing.Diagnostic is not { } d)return;
+        if(working||closeRequested||!Offline||session==SessionKind.Preview||engine?.AudioProcessing.Diagnostic is not { } d)return;
         if(d.Setup is { Busy:false } s){await Stop("音声調整を終了しました．\n"+s.Instruction+"\n"+s.Report,true);return;}
         await Stop("テストを中止しました．");
     }
-    AudioDiagnostic? LocalDiagnostic=>offline&&engine?.AudioProcessing.Diagnostic is { } d&&(localKind!="preview"||d.HasRecording)?d:lastLocalDiagnostic;
-    bool CanSaveLocalDiagnostic=>(engine==null||PreviewReady||offline&&localKind=="setup")&&LocalDiagnostic is { } d&&(d.Setup is { } s?s.CanSaveEchoDiagnostic:!d.Busy&&d.HasRecording&&!micAutoPlayPending);
+    AudioDiagnostic? LocalDiagnostic=>Offline&&engine?.AudioProcessing.Diagnostic is { } d&&(session!=SessionKind.Preview||d.HasRecording)?d:lastLocalDiagnostic;
+    bool CanSaveLocalDiagnostic=>(engine==null||PreviewReady||session==SessionKind.Setup)&&LocalDiagnostic is { } d&&(d.Setup is { } s?s.CanSaveEchoDiagnostic:!d.Busy&&d.HasRecording&&!micAutoPlayPending);
     void ForgetLocalDiagnostic(){var previous=lastLocalDiagnostic;lastLocalDiagnostic=null;previous?.CloseSetup();}
     void RetainLocalDiagnostic(AudioDiagnostic? d){if(d==null||(!d.HasRecording&&d.Setup==null)||ReferenceEquals(d,lastLocalDiagnostic))return;ForgetLocalDiagnostic();lastLocalDiagnostic=d;}
     async Task SaveLocalDiagnostic()
     {
-        if(working||!CanSaveLocalDiagnostic||LocalDiagnostic is not { } d)return;
+        if(working||closeRequested||volumeWriteRunning||localCommandPending||!CanSaveLocalDiagnostic||LocalDiagnostic is not { } d)return;
         // Diagnostic.Save holds the capture lock during file writes; stop preview first.
         if(PreviewReady&&ReferenceEquals(d,engine?.AudioProcessing.Diagnostic)&&!await Stop(keepDiagnostic:true))return;
-        await RunBusy(()=>{if(d.Setup is { } s)s.SaveEchoDiagnostic();else d.Save(Path.Combine(directory,"traces"));});
+        await RunBusy(()=>{if(d.Setup is { } s){s.SaveEchoDiagnostic();return s.Report;}return d.Save(Path.Combine(directory,"traces"));});
         // Saving diagnostics does not replace the currently displayed adoption decision.
     }
 }
