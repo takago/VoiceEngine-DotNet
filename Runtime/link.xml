@@ -1,0 +1,5 @@
+<linker>
+  <assembly fullname="VoiceEngine.Core" preserve="all" />
+  <assembly fullname="System.Text.Json" preserve="all" />
+  <assembly fullname="System.Text.Encodings.Web" preserve="all" />
+</linker>
