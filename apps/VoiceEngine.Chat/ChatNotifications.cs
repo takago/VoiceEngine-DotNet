@@ -13,35 +13,6 @@ public sealed partial class ChatView
     long lastMessageSound;
     MediaPlayer? messagePlayer;
 
-    // Clear the visible local history, not the server-side conversation.
-    void ResetClearConfirmation()
-    {
-        clearConfirmUntil=0;clearButton.Content="クリア";
-        if(sendState.Text=="もう一度押すと表示履歴を消去します（会話接続は維持）．")sendState.Text="履歴消去を取り消しました．";
-    }
-    void RequestHistoryClear()
-    {
-        if(history.Count==0){ResetClearConfirmation();return;}
-        long now=Environment.TickCount64;
-        if(clearConfirmUntil==0||now>=clearConfirmUntil){
-            clearConfirmUntil=now+5000;clearButton.Content="消去する";
-            sendState.Text="もう一度押すと表示履歴を消去します（会話接続は維持）．";return;
-        }
-        ResetClearConfirmation();
-        // Suppress the current snapshot even if its streaming text grows.
-        // ObserveHistory resets the sentinel on a genuinely new response ID.
-        if(engine is { } e){
-            lastUser=e.UserText??"";
-            var snapshot=e.ResponseSnapshot;
-            if(!string.IsNullOrEmpty(snapshot.ResponseId)){
-                lastResponse=snapshot.Epoch+":"+snapshot.ResponseId;assistantIndex=-2;
-            }else assistantIndex=-1;
-        }else assistantIndex=-1;
-        history.Clear();rendered.Clear();bubbles.Children.Clear();
-        pendingMessageSound=false;clearButton.IsEnabled=false;
-        pointerDown=false;SetFollowing(true);
-        sendState.Text="表示履歴を消去しました．会話の文脈は維持されます．";
-    }
     partial void OnHistoryAdded(string role)
     {
         // One cue per newly observed message (coalesce arrivals in a single UI tick).
@@ -83,15 +54,10 @@ public sealed partial class ChatView
         string? path=null;
         var feedback=Label("");
         try{
-            var dir=MainActivity.Current?.FilesDir?.AbsolutePath;
-            if(!string.IsNullOrEmpty(dir)){
-                path=System.IO.Path.Combine(dir,"chat-sound.txt");
-                if(System.IO.File.Exists(path)){
-                    var lines=System.IO.File.ReadAllLines(path);
-                    if(lines.Length>0)messageSoundEnabled=lines[0]!="false";
-                    if(lines.Length>1)soundWithLiveMic=lines[1]=="true";
-                }
-            }
+            path=ChatLocalSettings.PathFor("chat-sound.txt");
+            var lines=ChatLocalSettings.ReadLines(path);
+            if(lines.Length>0)messageSoundEnabled=lines[0]!="false";
+            if(lines.Length>1)soundWithLiveMic=lines[1]=="true";
         }catch(Exception){feedback.Text="通知音設定の読み込みに失敗しました．";}
         var enabled=new CheckBox{Content="新着メッセージで通知音を鳴らす",IsChecked=messageSoundEnabled};
         var liveMic=new CheckBox{Content="マイクON中も鳴らす（エコー注意）",IsChecked=soundWithLiveMic,IsEnabled=messageSoundEnabled};
@@ -99,7 +65,7 @@ public sealed partial class ChatView
             messageSoundEnabled=enabled.IsChecked==true;soundWithLiveMic=liveMic.IsChecked==true;
             liveMic.IsEnabled=messageSoundEnabled;
             if(!CanPlayMessageSound())StopMessageSound();
-            try{if(path!=null)System.IO.File.WriteAllLines(path,new[]{messageSoundEnabled?"true":"false",soundWithLiveMic?"true":"false"});feedback.Text="通知音設定を適用しました．";}
+            try{ChatLocalSettings.WriteLines(path,new[]{messageSoundEnabled?"true":"false",soundWithLiveMic?"true":"false"});feedback.Text="通知音設定を適用しました．";}
             catch(Exception){feedback.Text="適用しましたが，保存できませんでした．";}
         }
         enabled.PropertyChanged+=(_,e)=>{if(e.Property==Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)Save();};

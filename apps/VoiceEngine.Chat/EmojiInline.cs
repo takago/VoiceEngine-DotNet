@@ -97,7 +97,12 @@ internal static class EmojiInline
             if (!bitmap.Compress(NativeBitmap.CompressFormat.Png!, 100, png)) return null;
             png.Position = 0;
             var glyph = new Glyph(new ABitmap(png), (double)width / height);
-            if (Cache.Count >= CacheLimit) Cache.Clear();
+            if (Cache.Count >= CacheLimit)
+            {
+                foreach (var key in Cache.Where(pair => !pair.Value.TryGetTarget(out _)).Select(pair => pair.Key).ToArray())
+                    Cache.Remove(key);
+                if (Cache.Count >= CacheLimit) Cache.Remove(Cache.Keys.First());
+            }
             Cache[text] = new WeakReference<Glyph>(glyph);
             return glyph;
         }

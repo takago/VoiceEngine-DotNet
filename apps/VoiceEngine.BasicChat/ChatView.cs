@@ -1,6 +1,4 @@
-using Expander = Avalonia.Controls.Expander;
 using ScrollViewer = Avalonia.Controls.ScrollViewer;
-using Grid = Avalonia.Controls.Grid;
 using CheckBox = Avalonia.Controls.CheckBox;
 using Button = Avalonia.Controls.Button;
 using ProgressBar = Avalonia.Controls.ProgressBar;
@@ -28,10 +26,8 @@ public sealed partial class ChatView : UserControl
     {
         try
         {
-            var directory=MainActivity.Current?.FilesDir?.AbsolutePath;
-            if(string.IsNullOrEmpty(directory))return;
-            var path=System.IO.Path.Combine(directory,"voiceengine-import.json");
-            if(!System.IO.File.Exists(path))return;
+            var path=ChatLocalSettings.PathFor("voiceengine-import.json");
+            if(path==null||!System.IO.File.Exists(path))return;
             if(new System.IO.FileInfo(path).Length>131072)throw new System.IO.IOException();
             var c=System.Text.Json.JsonSerializer.Deserialize<UChatSettings>(System.IO.File.ReadAllText(path)) ?? throw new System.IO.IOException();
             c.Endpoint();
@@ -47,7 +43,7 @@ public sealed partial class ChatView : UserControl
     readonly TextBlock sendState=new(){Text="接続してから入力してください．",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     readonly TextBlock audioDetails=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     readonly Button tone=new(){Content="出力テスト（1秒）"};
-    readonly List<(string Role,string Text)> history=new();
+    readonly ChatHistory history=new();
     string lastUser="",lastResponse="";
     int assistantIndex=-1;
     public ChatView()
@@ -58,16 +54,23 @@ public sealed partial class ChatView : UserControl
         mute.Click+=(_,_)=>{if(engine is { } e){e.MicMuted=!e.MicMuted;mute.Content=e.MicMuted?"マイクON":"マイクOFF";Buttons();}};
         send.Click+=(_,_)=>SendMessage();message.TextChanged+=(_,_)=>Buttons();
         tone.Click+=(_,_)=>{if(engine is { Connected:true,MicMuted:true,Busy:false,PlaybackActive:false }&&audio is { } a){a.RequestTestTone();sendState.Text="出力テストを要求しました．";}};
-        timer.Tick+=(_,_)=>Update();timer.Start();LoadPrivateSettings();Buttons();
+        timer.Tick+=(_,_)=>Update();
+        AttachedToVisualTree+=(_,_)=>timer.Start();
+        DetachedFromVisualTree+=(_,_)=>{timer.Stop();Suspend();};
+        LoadPrivateSettings();Buttons();
     }
     void AddHistory(string role,string value)
     {
         if(string.IsNullOrWhiteSpace(value))return;
-        history.Add((role,value));
-        if(history.Count>100){history.RemoveAt(0);if(assistantIndex>=0)assistantIndex--;}
+        if(history.Add(role,value))
+        {
+            if(assistantIndex>=0)assistantIndex--;
+            OnHistoryTrimmed();
+        }
         OnHistoryAdded(role);
     }
     partial void OnHistoryAdded(string role);
+    partial void OnHistoryTrimmed();
     partial void OnSuspending();
     void ObserveHistory(UChatEngine e)
     {
@@ -80,7 +83,7 @@ public sealed partial class ChatView : UserControl
             string text=snapshot.Text;
             if(!string.IsNullOrWhiteSpace(text)&&assistantIndex!=-2){
                 if(assistantIndex<0){AddHistory("AI",text);assistantIndex=history.Count-1;}
-                else history[assistantIndex]=("AI",text);
+                else history.Update(assistantIndex,"AI",text);
             }
         }
         RefreshHistory();

@@ -30,9 +30,12 @@ public sealed partial class ChatView
         var settings=new Expander{Header="接続設定・音声診断",IsExpanded=false,Content=new ScrollViewer{Content=settingsPanel,MaxHeight=220}};
         Grid.SetRow(settings,3);root.Children.Add(settings);Content=root;
     }
+    long displayedVersion=-1;
     void RefreshHistory()
     {
-        string next=string.Join("\n\n",history.Select(x=>x.Role+"："+x.Text));
+        if(displayedVersion==history.Version)return;
+        displayedVersion=history.Version;
+        string next=string.Join("\n\n",history.Entries.Select(x=>x.Role+"："+x.Text));
         if(dialog.Text==next)return;
         bool follow=historyScroll.Extent.Height-historyScroll.Viewport.Height-historyScroll.Offset.Y<50;
         dialog.Text=next;

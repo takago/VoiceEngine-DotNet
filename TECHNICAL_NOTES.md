@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet 技術ノート
 
-対象：v0.2.1（過去の開発経緯を含む）．この文書は導入ガイドではなく，設計上の注意点，実機で発生した問題，原因の切り分け方法，再発防止策を記録する．
+対象：v0.2.2（過去の開発経緯を含む）．この文書は導入ガイドではなく，設計上の注意点，実機で発生した問題，原因の切り分け方法，再発防止策を記録する．
 
 ## 1．開発環境と構成
 
@@ -197,3 +197,19 @@ AndroidのIME対策としてStyled ChatのみAdjustResizeとedge-to-edge時のIn
 ### v0.2.1 公開候補
 
 Android Paint.Typefaceは読み取り専用のためSetTypefaceを使う．GetFontMetricsのnullを処理する．共有ChatViewはテキスト送信成功時にlastUserを更新して履歴の二重表示を防ぐ．ユーザ環境で二重表示解消の報告あり．Core DSPは変更しない．
+
+### v0.2.2-dev1: Chat内部の整理
+
+- `StyledLayout.cs` は画面構成と接続表示のみを担当する．テーマ，履歴描画・スクロール・クリア，設定画面，IME，外部音声起動を個別のpartialファイルに分離した．通知音は `ChatNotifications.cs` に残す．
+- `ExternalMediaAccess.cs` にURL解決，証明書例外リスト，HTTP転送・形式/サイズ検査を集約した．Avalonia・Android非依存．`MarkdownImage.cs` は取得状態とデコード・表示を担当する．
+- Markdownプレビューのサンプルを `MarkdownPreview.cs` へ移動した．既存の表示設定・アプリID・音声処理・通信仕様・制限値は維持する．
+- 実機検証時の `Paint.SetTypeface` とnullガード，テキスト重複表示対策を累積差分に含めた．dev1のビルドと実機回帰確認は別途必要．
+- `make test-chat-media` でURLポリシーと証明書例外の保存・解除をPC上で回帰検査できる．通常の `make test` にも含めた．実際のTLS接続や画像デコードを保証する試験ではない．
+
+### v0.2.2-dev2：Chatリファクタリング（第2段階）
+
+履歴の共通モデル `ChatHistory` は100件を保持し，内容変更時のみVersionを増やす．Styled側は描画済みVersionとストリームの完了状態を区別し，250msの描画制限で遅延した更新を取りこぼさない．先頭削除時には対応するUI要素だけを除去する．画像は視覚ツリーの世代を確認し，切断済みの取得結果を再利用しない．通知音・テーマ・Markdown設定は `ChatLocalSettings` により既存形式で保存する．絵文字Bitmapは利用中のImageと関連付け，キャッシュからの除去と破棄を区別する．`make test-chat-media` で履歴モデルおよび既存のメディアポリシーを回帰検査する．
+
+### v0.2.2 公開候補
+
+dev1・dev2のリファクタリングを統合した．開発経緯の未検証記述は各時点のもの．公開準備では全回帰テストと配布物監査を行い，両Androidアプリをビルドする．実機検査は別途行う．CoreのDSPと既定値は変更しない．

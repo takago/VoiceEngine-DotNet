@@ -27,7 +27,7 @@ public sealed class TesterWindow : Window
     readonly Process process=Process.GetCurrentProcess();TimeSpan cpuBefore;long cpuTick;double cpuPercent;
     public TesterWindow()
     {
-        Title="VoiceEngine Tester — v0.2.1";Width=1220;Height=850;MinWidth=760;MinHeight=620;
+        Title="VoiceEngine Tester — v0.2.2";Width=1220;Height=850;MinWidth=760;MinHeight=620;
         var header=Stack(refresh,Label("入力"),input,Label("出力"),output,connect,disconnect);header.Orientation=Orientation.Horizontal;header.Spacing=8;
         var tabs=new TabControl();tabs.Items.Add(new TabItem{Header="モニター",Content=MonitorPanel()});tabs.Items.Add(new TabItem{Header="接続・パラメータ",Content=Scroll(SettingsPanel())});tabs.Items.Add(new TabItem{Header="音声調整",Content=Scroll(Stack(setup,testMic,testSpeaker,retry,saveDiagnostic,setupText,profileText,archive))});tabs.Items.Add(new TabItem{Header="診断・再現試験",Content=Scroll(Stack(Label("録音は明示的に有効化して接続してください．最後の60秒を保存します．"),saveTrace,coreStatus,Label("診断WAVの共通stemを入力してください．再現試験はネットワークに接続しません．"),stem,replay,replayText))});
         var root=new Grid{RowDefinitions=new RowDefinitions("Auto,Auto,*,Auto"),Margin=new Thickness(12)};Add(root,header,0);Add(root,status,1);Add(root,tabs,2);Add(root,performance,3);Content=root;

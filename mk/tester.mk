@@ -9,7 +9,7 @@ ADB = $(ANDROID_SDK)/platform-tools/adb
 ANDROID_SDK ?= $(HOME)/Android/Sdk
 JAVA_SDK ?= $(HOME)/Android/jdk
 PRIVATE_SOURCE ?= $(HOME)/Downloads
-.PHONY: prepare tester run devices test-tester tester-publish android-prepare apk install-apk chat
+.PHONY: prepare tester run devices test-tester test-chat-media tester-publish android-prepare apk install-apk chat
 prepare: sdk-check
 	python3 tools/import_private_settings.py --source "$(PRIVATE_SOURCE)"
 	@python3 -c 'import ctypes; ctypes.CDLL("libportaudio.so.2")' 2>/dev/null || echo 'PortAudio not detected; Linux: sudo apt install libportaudio2 (Windows: provide portaudio.dll)'
@@ -21,6 +21,8 @@ devices: sdk-check
 	"$(DOTNET)" run -c "$(CONFIGURATION)" --project "$(TESTER)" -- --devices
 test-tester: sdk-check
 	"$(DOTNET)" run -c "$(CONFIGURATION)" --project tests/TesterSmoke
+test-chat-media: sdk-check
+	"$(DOTNET)" run -c "$(CONFIGURATION)" --project tests/ChatMediaSmoke
 tester-publish: sdk-check
 	"$(DOTNET)" publish "$(TESTER)" -c Release -o dist/tester
 # Both applications use identical Android workload and native adapter.

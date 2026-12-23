@@ -25,14 +25,16 @@ using MInline = Markdig.Syntax.Inlines.Inline;
 namespace VoiceEngine.Chat;
 
 // Native Avalonia controls only. The parser produces an AST, never executable HTML.
-internal static class MarkdownBubble
+internal sealed partial class MarkdownBubble
 {
-    internal static Func<Uri,Task<string>>? OpenAudio {get;set;}
+    readonly Func<Uri,Task<string>>? openAudio;
+    MarkdownBubble(Func<Uri,Task<string>>? openAudio)=>this.openAudio=openAudio;
     internal static Uri? ImageBase {get;set;}
     internal static bool SafeTypography {get;set;}=true;
     // Android family names vary by OS/vendor. Preserve the platform default first.
-    static FontFamily BodyFont=>new FontFamily("sans-serif, Noto Sans CJK JP, Noto Sans JP, Noto Sans Symbols 2, Noto Color Emoji");
-    static FontFamily CodeFont=>SafeTypography?BodyFont:new FontFamily("monospace, Noto Sans CJK JP, Noto Sans JP, Noto Color Emoji");
+    static readonly FontFamily BodyFont=new FontFamily("sans-serif, Noto Sans CJK JP, Noto Sans JP, Noto Sans Symbols 2, Noto Color Emoji");
+    static readonly FontFamily MonospaceFont=new FontFamily("monospace, Noto Sans CJK JP, Noto Sans JP, Noto Color Emoji");
+    static FontFamily CodeFont=>SafeTypography?BodyFont:MonospaceFont;
     static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePipeTables().UseEmphasisExtras().DisableHtml().Build();
     static SolidColorBrush Ink(string value)=>new(Color.Parse(value));
     static readonly SolidColorBrush Foreground=Ink("#EFF6F8"), Muted=Ink("#A6BBC6"), Accent=Ink("#83E0CE"),
@@ -48,44 +50,9 @@ internal static class MarkdownBubble
         Colors["yellow"].Color=Color.Parse(yellow);Colors["purple"].Color=Color.Parse(purple);
     }
     static readonly Regex ColorText=new(@"\{(red|green|blue|yellow|purple|gray):([^{}\r\n]{1,256})\}",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-    internal const string Preview="""
-        ## Markdown 表示テスト
-        **太字**，*斜体*，~~取り消し線~~，`inline code 日本語`．
-        通常：日本語，漢字，仮名，ABC 123 → ± × Ω μ ✓ ★．
-        **強調：日本語，漢字，仮名，ABC 123 → ± × Ω μ ✓ ★．**
-        絵文字：😀 😂 🎵 🌏 🔍 🚀 🎉 ❤️ 👍🏽 👩‍💻 🇯🇵 1️⃣．
-        **強調中の絵文字：😊 🎶**，*斜体中の絵文字：🌸*，{blue:色指定：😎}．
-        {red:赤色} {green:緑色} {blue:青色} {yellow:黄色} {purple:紫色}
-
-        - 箇条書き
-          - 入れ子の項目
-        - 日本語の折り返し
-
-        1. 最初の項目
-        2. 次の項目
-
-        > 引用文です．
-
-        | 信号 | 説明 |
-        | --- | --- |
-        | MIC | マイク入力 |
-        | REF | 再生参照 |
-
-        ```csharp
-        Console.WriteLine("Hello, VoiceEngine!");
-        ```
-
-        [Avalonia](https://avaloniaui.net/)
-
-        [音声リンク表示テスト（再生先は例示）](https://example.invalid/test.ogg)
-
-        ![PNG画像テスト](https://httpbin.org/image/png)
-
-        ---
-        HTMLは実行されません． <script>alert(1)</script>
-        """;
-
-    internal static Control Render(string text,bool streaming=false)
+    internal static Control Render(string text,bool streaming=false,Func<Uri,Task<string>>? openAudio=null)=>
+        new MarkdownBubble(openAudio).RenderCore(text,streaming);
+    Control RenderCore(string text,bool streaming)
     {
         try { var doc=Markdown.Parse(text,Pipeline);return Blocks(doc,text,0,streaming,InferBase(doc)??ImageBase); }
         catch(Exception) { return Plain(text); } // Unrecognized/malformed markup must not break chat.
@@ -95,7 +62,7 @@ internal static class MarkdownBubble
     {
         var candidates=new HashSet<Uri>();
         void Add(string? url){
-            if(!Uri.TryCreate(url,UriKind.Absolute,out var u)||!MarkdownImage.Allowed(u)||IsAudio(u)||System.IO.Path.GetExtension(u.AbsolutePath).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".svg" or ".mp4" or ".webm")return;
+            if(!Uri.TryCreate(url,UriKind.Absolute,out var u)||!ExternalMediaAccess.Allowed(u)||IsAudio(u)||System.IO.Path.GetExtension(u.AbsolutePath).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".svg" or ".mp4" or ".webm")return;
             candidates.Add(new UriBuilder(u){Fragment=""}.Uri);
         }
         void WalkInline(MInline node,int depth){
@@ -119,7 +86,7 @@ internal static class MarkdownBubble
     }
     static StackPanel Panel()=>new(){Spacing=7};
     static Border Frame(Control child,IBrush background)=>new(){Child=child,Background=background,Padding=new Thickness(8),CornerRadius=new CornerRadius(6)};
-    static Control Blocks(ContainerBlock blocks,string source,int depth,bool streaming,Uri? mediaBase)
+    Control Blocks(ContainerBlock blocks,string source,int depth,bool streaming,Uri? mediaBase)
     {
         if(depth>12)return Plain(Original(blocks,source));
         var panel=Panel();foreach(var block in blocks)panel.Children.Add(BlockView(block,source,depth,streaming,mediaBase));return panel;
@@ -129,7 +96,7 @@ internal static class MarkdownBubble
         int start=Math.Clamp(obj.Span.Start,0,source.Length),end=Math.Clamp(obj.Span.End+1,start,source.Length);
         return source.Substring(start,end-start);
     }
-    static Control BlockView(Block block,string source,int depth,bool streaming,Uri? mediaBase)
+    Control BlockView(Block block,string source,int depth,bool streaming,Uri? mediaBase)
     {
         switch(block){
             case HeadingBlock h: return InlineBlock(h,source,depth,streaming,mediaBase,Math.Max(16,23-h.Level),true);
@@ -161,7 +128,7 @@ internal static class MarkdownBubble
         panel.Children.Add(new ScrollViewer{Content=code,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled});
         return Frame(panel,CodeBackground);
     }
-    static Control TableView(Table table,string source,int depth,bool streaming,Uri? mediaBase)
+    Control TableView(Table table,string source,int depth,bool streaming,Uri? mediaBase)
     {
         var rows=table.OfType<Markdig.Extensions.Tables.TableRow>().ToArray();int cols=rows.Length==0?0:rows.Max(r=>r.Count);
         if(cols==0||cols>20)return Plain(Original(table,source));
@@ -175,7 +142,7 @@ internal static class MarkdownBubble
         }
         return new ScrollViewer{Content=grid,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled};
     }
-    static Control InlineBlock(LeafBlock leaf,string source,int depth,bool streaming,Uri? mediaBase,double size=15,bool heading=false)
+    Control InlineBlock(LeafBlock leaf,string source,int depth,bool streaming,Uri? mediaBase,double size=15,bool heading=false)
     {
         var panel=Panel();var text=new TextBlock{FontFamily=BodyFont,FontSize=size,Foreground=heading?Accent:Foreground,FontWeight=heading&&!SafeTypography?FontWeight.SemiBold:FontWeight.Normal,TextWrapping=TextWrapping.Wrap};
         var extras=new List<Control>();
@@ -184,7 +151,7 @@ internal static class MarkdownBubble
         foreach(var extra in extras)panel.Children.Add(extra);
         return panel;
     }
-    static IEnumerable<AInline> Inlines(MInline node,string source,List<Control> extras,int depth,bool streaming,Uri? mediaBase,double size)
+    IEnumerable<AInline> Inlines(MInline node,string source,List<Control> extras,int depth,bool streaming,Uri? mediaBase,double size)
     {
         if(depth>24){foreach(var run in EmojiInline.Runs(Original(node,source),size))yield return run;yield break;}
         switch(node){
@@ -206,19 +173,18 @@ internal static class MarkdownBubble
                 foreach(var child in emphasis)foreach(var part in Inlines(child,source,extras,depth+1,streaming,mediaBase,size))span.Inlines.Add(part);
                 yield return span;yield break;
             case LinkInline link:
-                var url=link.Url;var uri=MarkdownImage.Resolve(url,mediaBase);
+                var url=link.Url;var uri=ExternalMediaAccess.Resolve(url,mediaBase);
                 string label=string.Concat(link.Select(InlineText));if(string.IsNullOrWhiteSpace(label))label=url??"リンク";
                 // Do not create interactive network controls until the response is complete.
                 if(streaming){foreach(var run in EmojiInline.Runs(label,size,Accent))yield return run;yield break;}
                 if(link.IsImage){
-                    var imageUri=MarkdownImage.Resolve(url,mediaBase);
-                    extras.Add(imageUri==null?Plain("画像URLを解決できないか未許可（相対URLの場合は基準URLを確認）："+label+" / "+(url??"（URLなし）"),13,Muted):new MarkdownImage(imageUri,label));yield break;}
+                    extras.Add(uri==null?Plain("画像URLを解決できないか未許可（相対URLの場合は基準URLを確認）："+label+" / "+(url??"（URLなし）"),13,Muted):new MarkdownImage(uri,label));yield break;}
 
                 if(uri==null){foreach(var run in EmojiInline.Runs(label+"（リンク無効）",size))yield return run;yield break;}
                 if(IsAudio(uri)){extras.Add(AudioLink(label,uri));yield break;}
                 yield return Link(label,uri);yield break;
             case AutolinkInline auto:
-                var u=MarkdownImage.Resolve(auto.Url,mediaBase);
+                var u=ExternalMediaAccess.Resolve(auto.Url,mediaBase);
                 if(streaming||u==null){foreach(var run in EmojiInline.Runs(auto.Url,size))yield return run;yield break;}
                 if(IsAudio(u)){extras.Add(AudioLink(auto.Url,u));yield break;}
                 yield return Link(auto.Url,u);yield break;
@@ -229,15 +195,15 @@ internal static class MarkdownBubble
     }
     static bool IsAudio(Uri uri)=>System.IO.Path.GetExtension(uri.AbsolutePath).ToLowerInvariant() is
         ".ogg" or ".oga" or ".opus" or ".mp3" or ".wav" or ".flac" or ".m4a" or ".aac" or ".weba" or ".mid" or ".midi";
-    static Control AudioLink(string label,Uri uri)
+    Control AudioLink(string label,Uri uri)
     {
         var panel=Panel();panel.Children.Add(Plain(label,14,Accent));
         var status=Plain("外部プレーヤーで開きます．会話中は切断します．",12,Muted);
         var play=new Avalonia.Controls.Button{Content="音声・音楽を開く",HorizontalAlignment=HorizontalAlignment.Left};
         play.Click+=async(_,_)=>{
-            if(OpenAudio==null)return;
+            if(openAudio==null)return;
             play.IsEnabled=false;
-            try{status.Text=await OpenAudio(uri);}finally{play.IsEnabled=true;}
+            try{status.Text=await openAudio(uri);}finally{play.IsEnabled=true;}
         };
         panel.Children.Add(play);panel.Children.Add(status);return Frame(panel,CodeBackground);
     }

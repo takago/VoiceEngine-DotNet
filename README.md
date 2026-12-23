@@ -22,12 +22,16 @@ make verify-dist    # inspect both distributions and run a NuGet consumer smoke 
 
 See [API quick start](docs/QUICKSTART.md), [AEC](docs/AEC.md) and [Realtime API](docs/UCHAT.md). `settings.example.json` describes a standalone UChatSettings object; `audio-setup-tts.example.json` is the optional explicit setup configuration. Never commit keys or recordings.
 
-Unity: install `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.1` or the generated `dist/Unity/package.json` or the local `.tgz` using Package Manager. **Do not install the standalone UPM alongside a MotionAI UPM that embeds VoiceEngine.** Use the embedded version there. StereoKit: use the `VoiceEngine.StereoKit` NuGet package or a ProjectReference. Both keep the existing C# namespaces (`MotionAI.DotNet`, `MotionAI.DotNet.UChat`, and adapter namespaces) for this extraction; the assembly/package identities are VoiceEngine.
+Unity: install `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.2` or the generated `dist/Unity/package.json` or the local `.tgz` using Package Manager. **Do not install the standalone UPM alongside a MotionAI UPM that embeds VoiceEngine.** Use the embedded version there. StereoKit: use the `VoiceEngine.StereoKit` NuGet package or a ProjectReference. Both keep the existing C# namespaces (`MotionAI.DotNet`, `MotionAI.DotNet.UChat`, and adapter namespaces) for this extraction; the assembly/package identities are VoiceEngine.
 
-## v0.2.1 development prerelease
+## v0.2.2 development prerelease
 
-Android VoiceEngine Chat adds streaming Markdown, external images and audio links, four themes, keyboard-aware layout, user-priority scrolling, local history clearing, notification sounds and native emoji rendering. Basic Chat shares the duplicate-text fix. See [Chat guide](docs/CHAT-MARKDOWN-DEV.ja.md) and [technical notes](TECHNICAL_NOTES.md).
+Android VoiceEngine Chat retains streaming Markdown, external images and audio links, four themes, keyboard-aware layout, user-priority scrolling, local history clearing, notification sounds and native emoji rendering. Basic Chat shares the duplicate-text fix. See [Chat guide](docs/CHAT-MARKDOWN-DEV.ja.md) and [technical notes](TECHNICAL_NOTES.md).
 
 Build Android apps with `make apk` / `make basic-apk`; install using `make install-apk` / `make install-basic-apk`. The Avalonia desktop Tester remains available via `make run`. Core DSP and defaults are unchanged. Full duplex/double talk are experimental. Standalone Unity Editor, Quest/IL2CPP, Windows and direct OpenAI interoperability still require verification. External audio opens an external player; SVG and in-app audio playback are not supported. Certificate exceptions for images are opt-in and origin-scoped; prefer valid certificates.
+
+v0.2.2 refactors Chat UI responsibilities, shared history and local settings, external media access and image/emoji lifecycle management. It avoids unnecessary bubble rebuilds. Core DSP, defaults, app IDs and protocol are unchanged.
+
+Development: Android Chat internals, shared history and media policy are described in [the Chat guide](docs/CHAT-MARKDOWN-DEV.ja.md). Run `make test-chat-media` for desktop regression tests without the Android workload.
 
 MIT license: [LICENSE](LICENSE).

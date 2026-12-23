@@ -1,3 +1,11 @@
+# v0.2.2 (development prerelease)
+
+- Refactor Android Chat presentation, theme, settings, keyboard layout and media actions.
+- Extract external media URL/TLS policy and fetch logic; share history and local settings with Basic Chat.
+- Reduce unnecessary bubble rebuilds; cancel detached image requests, manage bitmap/emoji lifetimes and UI timers.
+- Extend ChatMediaSmoke with history and media policy regression coverage; update documentation.
+- No new user-facing features or DSP/default/protocol changes. Full duplex/double talk remain experimental.
+
 # v0.2.1 (development prerelease)
 
 - Android Styled Chat: streaming Markdown, colored text, tables, code, external raster images and audio links; optional origin-scoped TLS exceptions for images.
