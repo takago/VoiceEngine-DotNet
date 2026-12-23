@@ -1,5 +1,7 @@
 # VoiceEngine-DotNet
 
+> v0.2.3 開発版：Unityマイク収録とPCMフレームキューの既存APIを公開する．MotionAI v0.9.14は独立UPMを参照する．従来の同梱型MotionAI UPM（v0.9.13以前）とは併用しない．DSP・既定値は変更しない．
+
 [English](README.md)
 
 クライアント側で音響エコー除去を行う，UI非依存のPure C#リアルタイム音声対話エンジン．MotionAI-DotNet v0.9.12から分離した．CoreはMotionAI・VRM・Unity・StereoKitに依存しない．
@@ -22,7 +24,7 @@ make verify-dist    # 配布物の監査とNuGet利用側の実行テスト
 
 [API利用例](docs/QUICKSTART.ja.md)，[AEC](docs/AEC.ja.md)，[Realtime API](docs/UCHAT.md)を参照．`settings.example.json` は単体用UChatSettingsの例，`audio-setup-tts.example.json` は自動調整用TTS設定の例である．APIキーや録音データはGitに登録しない．
 
-Unityでは `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.2` または生成した `dist/Unity/package.json` またはtgzをPackage Managerからインストールする．**VoiceEngine同梱版のMotionAI UPMと単体UPMを同時に入れないこと．** MotionAIでは従来の同梱版を使う．StereoKitではNuGetまたはProjectReferenceを使う．初回分離ではC#名前空間を変更せず，アセンブリ・パッケージ名のみVoiceEngineとする．
+Unityでは `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.3` または生成した `dist/Unity/package.json` またはtgzをPackage Managerからインストールする．**VoiceEngine同梱版のMotionAI UPMと単体UPMを同時に入れないこと．** MotionAI v0.9.14以降では独立UPMを使う．StereoKitではNuGetまたはProjectReferenceを使う．初回分離ではC#名前空間を変更せず，アセンブリ・パッケージ名のみVoiceEngineとする．
 
 ## v0.2.2 プレリリース
 

@@ -38,27 +38,27 @@ namespace MotionAI
     }
     // Single microphone producer, single background socket writer. Never block the Unity
     // thread on network backpressure, or drop/reorder individual PCM frames (VAD input).
-    sealed class VoiceFrameBuffer : IDisposable
+    public sealed class VoiceFrameBuffer : IDisposable
     {
         internal const int Capacity=128; // 4.096 s of PCM; bounded, never unbounded latency.
         readonly Queue<byte[]> frames=new Queue<byte[]>();
         readonly SemaphoreSlim available=new SemaphoreSlim(0);
         long sent;
-        internal long Sent=>Interlocked.Read(ref sent);
-        internal int Count {get{lock(frames)return frames.Count;}}
-        internal void Enqueue(byte[] frame)
+        public long Sent=>Interlocked.Read(ref sent);
+        public int Count {get{lock(frames)return frames.Count;}}
+        public void Enqueue(byte[] frame)
         {
             if(frame==null||frame.Length!=VoicePcmEncoder.FrameBytes)throw new ArgumentException("Invalid voice frame");
             lock(frames){if(frames.Count>=Capacity)throw new IOException("Voice send queue full ("+Capacity+" frames / 4.096 s; sent "+Sent+" frames). Check network or Engine load; restart microphone.");frames.Enqueue(frame);}
             available.Release();
         }
-        internal async Task<byte[]> TakeAsync(CancellationToken ct)
+        public async Task<byte[]> TakeAsync(CancellationToken ct)
         {await available.WaitAsync(ct).ConfigureAwait(false);lock(frames)return frames.Dequeue();}
-        internal void MarkSent()=>Interlocked.Increment(ref sent);
+        public void MarkSent()=>Interlocked.Increment(ref sent);
         public void Dispose()=>available.Dispose();
     }
     // Unity microphone APIs must be called from the Unity main thread (Play Mode).
-    sealed class MicrophoneCapture:IDisposable
+    public sealed class MicrophoneCapture:IDisposable
     {
         readonly string device; readonly int requestedRate,targetRate;
         AudioClip clip; VoicePcmEncoder encoder; int position,writePosition,safetySamples; bool started;

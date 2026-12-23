@@ -1,5 +1,7 @@
 # VoiceEngine-DotNet
 
+> v0.2.3 development: expose the existing Unity microphone capture and PCM frame queue APIs. MotionAI v0.9.14 uses the separate UPM. Do not combine it with older MotionAI packages embedding VoiceEngine. DSP and defaults are unchanged.
+
 [日本語](README.ja.md)
 
 A UI-independent C# realtime voice conversation engine with client-side acoustic echo cancellation. Extracted from MotionAI-DotNet v0.9.12. Core has no VRM, MotionAI, Unity or StereoKit dependency.
@@ -22,7 +24,7 @@ make verify-dist    # inspect both distributions and run a NuGet consumer smoke 
 
 See [API quick start](docs/QUICKSTART.md), [AEC](docs/AEC.md) and [Realtime API](docs/UCHAT.md). `settings.example.json` describes a standalone UChatSettings object; `audio-setup-tts.example.json` is the optional explicit setup configuration. Never commit keys or recordings.
 
-Unity: install `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.2` or the generated `dist/Unity/package.json` or the local `.tgz` using Package Manager. **Do not install the standalone UPM alongside a MotionAI UPM that embeds VoiceEngine.** Use the embedded version there. StereoKit: use the `VoiceEngine.StereoKit` NuGet package or a ProjectReference. Both keep the existing C# namespaces (`MotionAI.DotNet`, `MotionAI.DotNet.UChat`, and adapter namespaces) for this extraction; the assembly/package identities are VoiceEngine.
+Unity: install `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.3` or the generated `dist/Unity/package.json` or the local `.tgz` using Package Manager. **Do not install the standalone UPM alongside a MotionAI UPM that embeds VoiceEngine.** Use the embedded version there. StereoKit: use the `VoiceEngine.StereoKit` NuGet package or a ProjectReference. Both keep the existing C# namespaces (`MotionAI.DotNet`, `MotionAI.DotNet.UChat`, and adapter namespaces) for this extraction; the assembly/package identities are VoiceEngine.
 
 ## v0.2.2 development prerelease
 

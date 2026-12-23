@@ -22,7 +22,7 @@ for p in files('*.csproj'):
         need(not list(tree.iter('ProjectReference')),str(p)+' is not standalone')
         need(all(x.get('Include')=='System.Text.Json' for x in tree.iter('PackageReference')),str(p)+' has extra dependency')
     if 'tests' not in p.relative_to(root).parts:
-        need(tree.findtext('.//Version')=='0.2.2',str(p)+' version mismatch')
+        need(tree.findtext('.//Version')=='0.2.3',str(p)+' version mismatch')
 solution=ET.parse(root/'VoiceEngine-DotNet.slnx')
 android_solution=ET.parse(root/'VoiceEngine-Android.slnx')
 desktop_projects={(root/x.get('Path')).resolve() for x in solution.iter('Project')}
@@ -35,7 +35,7 @@ for name in ('AecCalibration.cs',):need(not list(root.rglob(name)),'Retired code
 print('VoiceEngine standalone project references, portable DSP, package version and solution: PASS')
 import json
 package=json.loads((root/'adapters/Unity/package.json').read_text())
-need(package['name']=='jp.takago.voiceengine' and package['version']=='0.2.2' and not package['dependencies'],'Standalone Unity package identity/dependencies')
+need(package['name']=='jp.takago.voiceengine' and package['version']=='0.2.3' and not package['dependencies'],'Standalone Unity package identity/dependencies')
 asm=json.loads((root/'adapters/Unity/Runtime/VoiceEngine.Runtime.asmdef').read_text())
 need(asm['name']=='VoiceEngine.Runtime' and not asm['references'] and set(asm['precompiledReferences'])=={'VoiceEngine.Core.dll','System.Text.Json.dll'},'Standalone Unity assembly boundary')
 need('VoiceEngine.Core' in {x.get('fullname') for x in ET.parse(root/'adapters/Unity/Runtime/link.xml').iter('assembly')},'Missing core linker preservation')

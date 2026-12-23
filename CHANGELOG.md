@@ -1,5 +1,10 @@
 # v0.2.2 (development prerelease)
 
+## v0.2.3 (development)
+
+- Expose existing Unity microphone capture and bounded PCM frame queue APIs for independent UPM consumers.
+- No DSP algorithm or default changes. Runtime validation pending.
+
 - Refactor Android Chat presentation, theme, settings, keyboard layout and media actions.
 - Extract external media URL/TLS policy and fetch logic; share history and local settings with Basic Chat.
 - Reduce unnecessary bubble rebuilds; cancel detached image requests, manage bitmap/emoji lifetimes and UI timers.
