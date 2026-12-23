@@ -22,14 +22,12 @@ make verify-dist    # 配布物の監査とNuGet利用側の実行テスト
 
 [API利用例](docs/QUICKSTART.ja.md)，[AEC](docs/AEC.ja.md)，[Realtime API](docs/UCHAT.md)を参照．`settings.example.json` は単体用UChatSettingsの例，`audio-setup-tts.example.json` は自動調整用TTS設定の例である．APIキーや録音データはGitに登録しない．
 
-Unityでは `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.0` または生成した `dist/Unity/package.json` またはtgzをPackage Managerからインストールする．**VoiceEngine同梱版のMotionAI UPMと単体UPMを同時に入れないこと．** MotionAIでは従来の同梱版を使う．StereoKitではNuGetまたはProjectReferenceを使う．初回分離ではC#名前空間を変更せず，アセンブリ・パッケージ名のみVoiceEngineとする．
+Unityでは `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.1` または生成した `dist/Unity/package.json` またはtgzをPackage Managerからインストールする．**VoiceEngine同梱版のMotionAI UPMと単体UPMを同時に入れないこと．** MotionAIでは従来の同梱版を使う．StereoKitではNuGetまたはProjectReferenceを使う．初回分離ではC#名前空間を変更せず，アセンブリ・パッケージ名のみVoiceEngineとする．
 
-## 開発状況
+## v0.2.1 プレリリース
 
-v0.1.0プレリリース．Phase 2の回帰・配布検証とMotionAIのLinux上のUnity・StereoKit実機動作を確認済み．独立UPMのUnityコンパイル，IL2CPP・Quest，他OS，OpenAI直接接続は別途検証する．全二重・ダブルトークは試験的である．演算式と既定値は変更しない．Avalonia Tester，自動試験，自動最適化，自律学習は今後の開発対象とする．
+Android版VoiceEngine Chatを改良した．ストリーミングMarkdown，外部画像・音声リンク，4種類のテーマ，IME対応，手動操作優先のスクロール，履歴クリア，通知音，カラー絵文字に対応する．Basic Chatとの共通処理でテキストの二重表示を修正した．[Chatの詳細](docs/CHAT-MARKDOWN-DEV.ja.md)と[技術ノート](TECHNICAL_NOTES.md)を参照．
+
+Android版は `make apk` / `make basic-apk` でビルドし，`make install-apk` / `make install-basic-apk` で端末へ導入する．Avalonia Testerは `make run` で起動できる．Coreの演算式と既定値は変更していない．全二重・ダブルトークは試験的であり，独立UPMのUnity Editor，Quest/IL2CPP，Windows，OpenAI直接接続は別途検証が必要．SVGとアプリ内音楽再生は未対応．画像取得時の証明書例外はオリジン単位の明示許可であり，正しい証明書の利用を推奨する．
 
 ライセンス：MIT（[LICENSE](LICENSE)）．
-
-## v0.2.0 プレリリース
-
-[Tester・Android Chatの導入と検証](docs/TESTER-DEV2.ja.md)を参照してください．Basic Chatは動作確認済みdev1の構成を引き継ぎます．新しいChatのUIとdev2のビルドは要検証です．[技術ノート](TECHNICAL_NOTES.md)も参照してください．

@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet 技術ノート
 
-対象：v0.2.0-dev2（開発候補版）．この文書は導入ガイドではなく，設計上の注意点，実機で発生した問題，原因の切り分け方法，再発防止策を記録する．
+対象：v0.2.1（過去の開発経緯を含む）．この文書は導入ガイドではなく，設計上の注意点，実機で発生した問題，原因の切り分け方法，再発防止策を記録する．
 
 ## 1．開発環境と構成
 
@@ -163,3 +163,37 @@ GitHubへのpush・releaseは実機検証後に行う．SSH 443，ProxyCommand�
 - Android AudioManager: https://developer.android.com/reference/android/media/AudioManager
 - Android Debug Bridge: https://developer.android.com/tools/adb
 - Avalonia Android: https://docs.avaloniaui.net/docs/overview/supported-platforms
+
+## Styled Chat Markdown（次期開発候補）
+
+Markdown描画はStyled Chat固有の `MarkdownBubble.cs` と `MarkdownImage.cs` に限定する．CoreやBasic Chatには依存を追加しない．ストリーム中はプレーンテキスト，完了後にASTを描画し，同一の吹き出しは再利用する．外部画像は明示操作時のみ別HTTPクライアントで取得し，サイズ・形式・時間を制限する．詳細と実機試験は [CHAT-MARKDOWN-DEV.ja.md](docs/CHAT-MARKDOWN-DEV.ja.md)．
+
+Styled Chat dev2では設定画面を独立させた．Kiwix画像の証明書検証省略は初期値OFF，同一HTTPSオリジンの画像専用HTTPクライアントに限定する．Realtime接続には適用しない．画像形式・取得制限は維持する．
+
+### Styled Chat v0.2.1-dev3
+
+Markdownの受信中描画を250ms間隔に制限し，完了時に最終整形する．最新会話への追従はレイアウト更新後も実施し，手動で解除できる．音声リンクはAndroidの外部アプリへ渡し，既存のRealtimeセッションは事前に切断する．詳細は `docs/CHAT-MARKDOWN-DEV.ja.md`．
+
+### Styled Chat v0.2.1-dev4
+
+外部メディア設定を汎用化し，HTTP/HTTPSの絶対URLを基準URLなしで解決する．画像のTLS検証省略はエラー後のユーザ操作で許可したオリジン限定とし，アプリ内の許可リストに保存する．画像自動取得は初期OFF．通信の認証情報・Cookieを共有しない．詳細は `docs/CHAT-MARKDOWN-DEV.ja.md`．
+
+### Styled Chat v0.2.1-dev5
+
+AndroidのIME対策としてStyled ChatのみAdjustResizeとedge-to-edge時のInputPane余白を追加した．既存UIタイマーを利用し，音声処理・Basic Chatの動作は変更しない．実機確認は `docs/CHAT-MARKDOWN-DEV.ja.md` を参照．
+
+### Styled Chat v0.2.1-dev6
+
+履歴の `ScrollChanged` を使って末尾付近だけ追従し，手動スクロールを優先する．「最新へ」で明示的に再開できる．カラーテーマ4種は共有ブラシの更新で切り替え，設定を別ファイルに保存する．詳細・試験は `docs/CHAT-MARKDOWN-DEV.ja.md` を参照．
+
+### Styled Chat v0.2.1-dev7
+
+表示履歴のクリアはサーバ側の会話をリセットしない．共有ChatViewの部分メソッドで新着通知をStyled Chatに渡し，Basic Chatには実装しない．短い独自生成WAVをAndroidリソースに同梱し，マイクON中の再生は初期OFFとする．既存音声処理経路には混ぜない．詳細は `docs/CHAT-MARKDOWN-DEV.ja.md` を参照．
+
+### Styled Chat v0.2.1-dev8
+
+カラー絵文字はAndroidのPaint/Canvasで書記素クラスタ単位に描画し，AvaloniaのInlineUIContainerに埋め込む．外部フォント・ネットワーク・追加依存なし．未対応グリフは従来描画に戻す．Core・Tester・Basic Chatの動作は変更しない．詳細は `docs/CHAT-MARKDOWN-DEV.ja.md`．
+
+### v0.2.1 公開候補
+
+Android Paint.Typefaceは読み取り専用のためSetTypefaceを使う．GetFontMetricsのnullを処理する．共有ChatViewはテキスト送信成功時にlastUserを更新して履歴の二重表示を防ぐ．ユーザ環境で二重表示解消の報告あり．Core DSPは変更しない．

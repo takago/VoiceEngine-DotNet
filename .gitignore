@@ -68,3 +68,6 @@ settings.local.json.*.tmp
 *.apk
 *.aab
 *.json.tmp
+
+# Original synthesized UI notification (not a diagnostic recording).
+!/apps/VoiceEngine.Chat/Resources/raw/chat_pop.wav

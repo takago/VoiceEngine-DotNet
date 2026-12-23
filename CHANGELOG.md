@@ -1,3 +1,11 @@
+# v0.2.1 (development prerelease)
+
+- Android Styled Chat: streaming Markdown, colored text, tables, code, external raster images and audio links; optional origin-scoped TLS exceptions for images.
+- Independent settings page, four persistent themes, keyboard-aware layout, manual-scroll priority and jump to latest.
+- Local display history clearing, synthesized message sound, Android-native emoji rendering.
+- Fix Android Paint.SetTypeface binding and duplicate text messages in shared ChatView.
+- No DSP algorithm or default changes. Full duplex/double talk remain experimental; standalone Unity/Quest and Windows validation remain open.
+
 # v0.2.0 (prerelease)
 
 - Desktop PortAudio adapter and Avalonia Tester.

@@ -7,7 +7,11 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
 
 namespace VoiceEngine.Chat;
-[Activity(Label=ChatApp.Title,MainLauncher=true,Exported=true,Theme="@style/Theme.AppCompat.DayNight.NoActionBar",ConfigurationChanges=ConfigChanges.Orientation|ConfigChanges.ScreenSize|ConfigChanges.UiMode)]
+[Activity(Label=ChatApp.Title,MainLauncher=true,Exported=true,Theme="@style/Theme.AppCompat.DayNight.NoActionBar",ConfigurationChanges=ConfigChanges.Orientation|ConfigChanges.ScreenSize|ConfigChanges.UiMode
+#if VOICEENGINE_STYLED
+    ,WindowSoftInputMode=global::Android.Views.SoftInput.AdjustResize
+#endif
+)]
 public sealed class MainActivity : AvaloniaMainActivity<ChatApp>
 {
     internal static MainActivity? Current {get;private set;}
