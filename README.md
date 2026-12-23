@@ -1,40 +1,140 @@
 # VoiceEngine-DotNet
 
-> v0.2.4 development prerelease: removes automatic post-AEC amplification, improves interruption detection, and defaults to 200 ms lookahead. [Development notes](docs/DEV5.ja.md).
+[日本語](README.ja.md) | [Release v0.2.4](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.2.4) | [MIT License](LICENSE)
 
-[日本語](README.ja.md)
+**A C# library for adding realtime AI voice conversation to applications.**
 
-A UI-independent C# realtime voice conversation engine with client-side acoustic echo cancellation. Extracted from MotionAI-DotNet v0.9.12. Core has no VRM, MotionAI, Unity or StereoKit dependency.
+Stream microphone input and AI speech over a Realtime API. Managed acoustic echo cancellation (AEC) supports speaker-based conversation and user interruptions. The core is independent of UI, avatars, VRM, Unity and StereoKit.
 
-- 24 kHz PCM, resampling, adaptive AEC, delay tracking, near-end VAD, double talk, onset buffering and send protection.
-- OpenAI-compatible Realtime WebSocket client (OpenAI-Compat-Gateway is the integration target).
-- Explicit audio setup using a user-provided TTS endpoint, profile management, opt-in rolling diagnostics and deterministic regression tests.
-- Optional Unity and StereoKit device adapters, Avalonia desktop Tester and two Android Chat applications. No distributed speech assets. General noise suppression is not yet implemented.
+## Features
 
-## Build and use
+- Voice and text conversation, response cancellation and function calling.
+- 24 kHz mono audio processing, managed AEC, near-end VAD, double-talk detection (DTD), onset recovery and send protection.
+- Device-specific audio calibration and profiles, four-waveform monitoring, diagnostic recording and replay.
+- Unity and StereoKit adapters, a desktop Tester and two Android chat applications.
 
-Use the Microsoft SDK at `~/.dotnet/dotnet` (`make setup` if needed).
+VoiceEngine handles client-side audio and transport. Speech recognition, the language model and speech synthesis run on the Realtime server; no server or models are included. OpenAI-Compat-Gateway is the primary integration target.
 
-```sh
-make audit build test stereokit
-make tester         # desktop Tester
-make pack           # local NuGet packages
-make unity-pack     # standalone Unity package and tarball
-make verify-dist    # inspect both distributions and run a NuGet consumer smoke test
+## Get started
+
+| Goal | Component | Start here |
+|---|---|---|
+| Try voice chat on a PC | Avalonia Tester | [Linux quick start](#desktop) |
+| Integrate with Unity | Unity UPM | [Install and integrate](#unity) |
+| Integrate with StereoKit | VoiceEngine.StereoKit | [API example](docs/QUICKSTART.md#stereokit) |
+| Integrate with .NET | VoiceEngine.Core | [NuGet and API](#dotnet) |
+| Chat on Android | Chat / Basic Chat | [Android build](#android) |
+
+<a id="desktop"></a>
+
+### 1. Try it on Linux
+
+Requires the .NET 10 SDK, Git, make, Python 3 and PortAudio. On Debian/Ubuntu-based Linux:
+
+```bash
+sudo apt install git make python3 curl libportaudio2
+git clone --branch v0.2.4 https://github.com/takago/VoiceEngine-DotNet.git
+cd VoiceEngine-DotNet
+make setup
+make run
 ```
 
-See [API quick start](docs/QUICKSTART.md), [AEC](docs/AEC.md) and [Realtime API](docs/UCHAT.md). `settings.example.json` describes a standalone UChatSettings object; `audio-setup-tts.example.json` is the optional explicit setup configuration. Never commit keys or recordings.
+`make setup` installs the Microsoft SDK under `~/.dotnet`. In the Tester, open the connection/parameters tab (接続・パラメータ), enter your Realtime URL, model, API key and voice if required, choose input/output devices, and click Connect (会話に接続). Select `halfDuplex` for an initial conversation without AEC calibration.
 
-Unity: install `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4` or the generated `dist/Unity/package.json` or the local `.tgz` using Package Manager. **Do not install the standalone UPM alongside a MotionAI UPM that embeds VoiceEngine.** Use the embedded version there. StereoKit: use the `VoiceEngine.StereoKit` NuGet package or a ProjectReference. Both keep the existing C# namespaces (`MotionAI.DotNet`, `MotionAI.DotNet.UChat`, and adapter namespaces) for this extraction; the assembly/package identities are VoiceEngine.
+Alternatively, copy [settings.example.json](settings.example.json) to `settings.json` and edit it. If you have existing `~/Downloads/MotionAI-settings.json` and `audio-setup-tts.json`, run `make prepare` before launching to import them without overwriting local files.
 
-## Android and desktop applications
+For speaker-based interruption, select `aecFullDuplex`, copy [audio-setup-tts.example.json](audio-setup-tts.example.json) to `audio-setup-tts.json` and configure your TTS endpoint. Disconnect, open the audio setup tab (音声調整), run calibration (音声自動調整), follow the instructions, review and accept the result, end setup if necessary, and reconnect. An uncalibrated device uses half-duplex protection.
 
-Android VoiceEngine Chat retains streaming Markdown, external images and audio links, four themes, keyboard-aware layout, user-priority scrolling, local history clearing, notification sounds and native emoji rendering. Basic Chat shares the duplicate-text fix. See [Chat guide](docs/CHAT-MARKDOWN-DEV.ja.md) and [technical notes](TECHNICAL_NOTES.md).
+<a id="unity"></a>
 
-Build Android apps with `make apk` / `make basic-apk`; install using `make install-apk` / `make install-basic-apk`. The Avalonia desktop Tester remains available via `make run`. Full duplex/double talk are experimental. Standalone Unity Editor, Quest/IL2CPP, Windows and direct OpenAI interoperability still require verification. External audio opens an external player; SVG and in-app audio playback are not supported. Certificate exceptions for images are opt-in and origin-scoped; prefer valid certificates.
+### 2. Integrate with Unity
 
-v0.2.2 refactors Chat UI responsibilities, shared history and local settings, external media access and image/emoji lifecycle management. It avoids unnecessary bubble rebuilds. That release retained the app IDs and protocol.
+In Unity 6000 or newer, open Package Manager → **Add package from git URL**:
 
-Development: Android Chat internals, shared history and media policy are described in [the Chat guide](docs/CHAT-MARKDOWN-DEV.ja.md). Run `make test-chat-media` for desktop regression tests without the Android workload.
+```text
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4
+```
 
-MIT license: [LICENSE](LICENSE).
+Alternatively, use **Add package from tarball** with `jp.takago.voiceengine-0.2.4.tgz` from the [release](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.2.4).
+
+Create a dedicated `AudioSource`, a `UChatEngine` and its Unity audio adapter:
+
+```csharp
+using MotionAI.DotNet.UChat;
+using MotionAI;
+
+// cfg: UChatSettings; audioSource: dedicated AudioSource
+var chat = new UChatEngine(cfg);
+var audio = new UnityUChatAudio(chat, audioSource);
+await audio.StartAsync(cancellationToken);
+await chat.ConnectAsync();
+// Call audio.Tick() in Update(); on teardown: audio.Dispose(); chat.Dispose();
+```
+
+See the [minimal MonoBehaviour and configuration steps](docs/QUICKSTART.md#unity). Do not install alongside MotionAI packages that embed VoiceEngine, such as MotionAI v0.9.13 and earlier.
+
+<a id="dotnet"></a>
+
+### 3. Integrate with .NET
+
+Download `VoiceEngine.Core.0.2.4.nupkg` from [Release v0.2.4](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.2.4). StereoKit also uses `VoiceEngine.StereoKit.0.2.4.nupkg`. These packages are not published on NuGet.org. Follow the [download and reference commands](docs/QUICKSTART.md#net-nuget).
+
+Minimal offline AEC example (no microphone, keys or network):
+
+```csharp
+using MotionAI.DotNet;
+
+var aec = new AcousticEchoCanceller();
+var reference = new float[aec.ReferenceHistorySamples];
+var mic = new float[AcousticEchoCanceller.FrameSamples];
+var output = new float[mic.Length];
+aec.Process(reference, mic, output);
+```
+
+In a real application, supply one 10 ms microphone frame and timestamp-aligned render history at a time. Use `UChatEngine` for Realtime communication and a device adapter or `UChatAudioProcessor` for audio I/O integration. See the [API guide](docs/QUICKSTART.md) for connection, playback, teardown and calibration.
+
+<a id="android"></a>
+
+### 4. Use on Android
+
+Chat supports Markdown; Basic Chat is a minimal alternative. Set up the .NET Android workload and Android SDK/JDK, then run from the source root:
+
+```bash
+make setup
+make android-prepare
+make apk
+make install-apk
+```
+
+For Basic Chat, use `make basic-apk` and `make install-basic-apk`. The default SDK/JDK paths are `~/Android/Sdk` and `~/Android/jdk`; override `ANDROID_SDK` / `JAVA_SDK` as required. Authorize USB debugging, install the app, configure the Realtime endpoint and grant microphone permission. APKs are not attached to the release. [Android details (Japanese)](docs/CHAT-MARKDOWN-DEV.ja.md).
+
+## Architecture and platform support
+
+```mermaid
+flowchart LR
+  M[Microphone] --> A[AEC / VAD / send protection]
+  A --> R[Realtime client]
+  R <--> S[Realtime server]
+  R --> P[Audio playback]
+  P -. Render reference .-> A
+```
+
+| Environment | Audio device API | Echo cancellation |
+|---|---|---|
+| Core | Host-provided | Managed C# AEC (netstandard2.1 / net10.0) |
+| Avalonia Tester | PortAudio | Managed C# AEC |
+| Unity / StereoKit | Engine audio APIs | Managed C# AEC |
+| Android Chat / Basic Chat | Android AudioRecord / AudioTrack | Native Android AEC where available; half duplex or raw full duplex also supported |
+
+v0.2.4 is a development prerelease. Full duplex and double talk are experimental; performance depends on devices and acoustic conditions. The Android apps do not use the managed AEC. Standalone Unity Editor, Quest/IL2CPP, Windows and direct OpenAI interoperability require further verification. General environmental noise suppression is not implemented.
+
+## Developer resources
+
+[API quick start](docs/QUICKSTART.md) · [AEC design](docs/AEC.md) · [Realtime API](docs/UCHAT.md) · [Technical notes](TECHNICAL_NOTES.md) · [Changelog](CHANGELOG.md) · [v0.2.4 development notes (Japanese)](docs/DEV5.ja.md)
+
+```bash
+make audit build test stereokit
+make pack unity-pack verify-dist
+```
+
+Keep API keys, device profiles and diagnostic recordings private. Licensed under MIT.

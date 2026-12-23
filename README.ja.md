@@ -1,40 +1,140 @@
 # VoiceEngine-DotNet
 
-> v0.2.4 開発プレリリース：AEC後段の自動増幅を廃止し，割り込み判定を改善．先読みの既定値を200msに変更．[開発ノート](docs/DEV5.ja.md)．
+[English](README.md) | [Release v0.2.4](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.2.4) | [MIT License](LICENSE)
 
-[English](README.md)
+**C#アプリケーションにAIとのリアルタイム音声対話を組み込むためのライブラリです．**
 
-クライアント側で音響エコー除去を行う，UI非依存のPure C#リアルタイム音声対話エンジン．MotionAI-DotNet v0.9.12から分離した．CoreはMotionAI・VRM・Unity・StereoKitに依存しない．
+マイク入力とAIの応答音声をRealtime APIで双方向にストリーミングします．Pure C#の音響エコー除去（AEC）により，スピーカーを使った会話や，AIの発話中の割り込みを支援します．キャラクター，VRM，UIには依存しません．
 
-- 24kHz PCM，リサンプリング，AEC，遅延追跡，VAD，DTD，先読み，送信保護．
-- OpenAI互換Realtime API（OpenAI-Compat-Gatewayを主な統合対象とする）．
-- 利用者のTTS APIを使う明示的な音声自動調整，プロファイル管理，明示的に有効化する60秒音声診断，回帰テスト．
-- Unity・StereoKitの音声入出力アダプター，Avalonia Tester，Android版Chat・Basic Chat．会話用音声素材は同梱しない．一般的な環境雑音除去は未実装．
+## 何ができるか
 
-## ビルド・利用方法
+- 音声・テキストによるAIとの対話，応答の中断，関数呼び出し．
+- 24kHzモノラル音声処理，AEC，近端VAD，同時発話検出（DTD），冒頭復元，送信保護．
+- デバイス別の音声自動調整・プロファイル管理，4波形の監視，診断録音・再現試験．
+- Unity・StereoKitへの組み込み，デスクトップでの動作確認，Android用チャットアプリ．
 
-Microsoft公式のユーザローカルSDK `~/.dotnet/dotnet` を使用する（未導入なら `make setup`）．
+VoiceEngineはクライアント側の音声処理と通信を担当します．音声認識・LLM・音声合成は接続先のRealtimeサーバが担当します．OpenAI-Compat-Gatewayが主な接続対象です．サーバやモデルは同梱しません．
 
-```sh
-make audit build test stereokit
-make tester         # desktop Tester
-make pack           # ローカルNuGet
-make unity-pack     # 独立Unity UPMとtgz
-make verify-dist    # 配布物の監査とNuGet利用側の実行テスト
+## すぐに使う
+
+| やりたいこと | 利用するもの | 導入方法 |
+|---|---|---|
+| PCで音声対話を試す | Avalonia Tester | [下記の起動手順](#desktop) |
+| Unityアプリに組み込む | Unity UPM | [UPMの導入と最小コード](#unity) |
+| StereoKitアプリに組み込む | VoiceEngine.StereoKit | [API利用例](docs/QUICKSTART.ja.md#stereokit) |
+| .NETアプリに組み込む | VoiceEngine.Core | [NuGetとAPI利用例](#dotnet) |
+| Androidで会話する | Chat / Basic Chat | [Androidの起動手順](#android) |
+
+<a id="desktop"></a>
+
+### 1. PCで試す（Linux）
+
+.NET 10 SDK，Git，make，Python 3，PortAudioを使用します．Debian/Ubuntu系Linuxでは次のように起動できます．
+
+```bash
+sudo apt install git make python3 curl libportaudio2
+git clone --branch v0.2.4 https://github.com/takago/VoiceEngine-DotNet.git
+cd VoiceEngine-DotNet
+make setup
+make run
 ```
 
-[API利用例](docs/QUICKSTART.ja.md)，[AEC](docs/AEC.ja.md)，[Realtime API](docs/UCHAT.md)を参照．`settings.example.json` は単体用UChatSettingsの例，`audio-setup-tts.example.json` は自動調整用TTS設定の例である．APIキーや録音データはGitに登録しない．
+`make setup` はMicrosoft公式SDKを `~/.dotnet` に導入します．Testerの「接続・パラメータ」にRealtime URL，モデル，APIキー，必要なら音声名を入力し，入力・出力デバイスを選んで「会話に接続」を押します．初回は音声モードを `halfDuplex` にすると，AEC未調整でも会話を試せます．
 
-Unityでは `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4` または生成した `dist/Unity/package.json` またはtgzをPackage Managerからインストールする．**VoiceEngine同梱版のMotionAI UPMと単体UPMを同時に入れないこと．** MotionAI v0.9.14以降では独立UPMを使う．StereoKitではNuGetまたはProjectReferenceを使う．初回分離ではC#名前空間を変更せず，アセンブリ・パッケージ名のみVoiceEngineとする．
+設定をファイルで与える場合は [settings.example.json](settings.example.json) を `settings.json` にコピーして編集します．既存の `~/Downloads/MotionAI-settings.json` と `audio-setup-tts.json` を使う場合は，起動前に `make prepare` を実行できます（既存ファイルは上書きしません）．
 
-## Android・デスクトップアプリ
+スピーカーでの割り込みを試す場合は `aecFullDuplex` を選び，[audio-setup-tts.example.json](audio-setup-tts.example.json) を `audio-setup-tts.json` にコピーしてTTS接続先を設定します．会話を切断した状態で「音声調整」→「音声自動調整」を行い，画面の指示に従います．測定結果を確認して採用し，必要なら音声調整を終了して再接続してください．未調整時は半二重保護が働きます．
 
-Android版VoiceEngine Chatを改良した．ストリーミングMarkdown，外部画像・音声リンク，4種類のテーマ，IME対応，手動操作優先のスクロール，履歴クリア，通知音，カラー絵文字に対応する．Basic Chatとの共通処理でテキストの二重表示を修正した．[Chatの詳細](docs/CHAT-MARKDOWN-DEV.ja.md)と[技術ノート](TECHNICAL_NOTES.md)を参照．
+<a id="unity"></a>
 
-Android版は `make apk` / `make basic-apk` でビルドし，`make install-apk` / `make install-basic-apk` で端末へ導入する．Avalonia Testerは `make run` で起動できる．全二重・ダブルトークは試験的であり，独立UPMのUnity Editor，Quest/IL2CPP，Windows，OpenAI直接接続は別途検証が必要．SVGとアプリ内音楽再生は未対応．画像取得時の証明書例外はオリジン単位の明示許可であり，正しい証明書の利用を推奨する．
+### 2. Unityに組み込む
 
-v0.2.2ではChatのUI責務分離，履歴・設定の共通化，外部メディア処理の独立，画像・絵文字のライフサイクル管理，不要な再描画の抑制を行った．当時のアプリID・通信仕様は維持した．
+Unity 6000以降の Package Manager → **Add package from git URL** に以下を入力します．
 
-開発時のChat内部構成とメディア設定については[Chatの詳細](docs/CHAT-MARKDOWN-DEV.ja.md)を参照．Android workloadなしで `make test-chat-media` による回帰検査が可能．
+```text
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4
+```
 
-ライセンス：MIT（[LICENSE](LICENSE)）．
+[Release](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.2.4) の `jp.takago.voiceengine-0.2.4.tgz` を **Add package from tarball** で追加することもできます．
+
+専用の `AudioSource` を用意し，`UChatEngine` と `UnityUChatAudio` を生成します．
+
+```csharp
+using MotionAI.DotNet.UChat;
+using MotionAI;
+
+// cfg: UChatSettings，audioSource: 専用AudioSource
+var chat = new UChatEngine(cfg);
+var audio = new UnityUChatAudio(chat, audioSource);
+await audio.StartAsync(cancellationToken);
+await chat.ConnectAsync();
+// Update() で audio.Tick()，終了時に audio.Dispose(); chat.Dispose();
+```
+
+[そのまま配置できる最小MonoBehaviourと設定手順](docs/QUICKSTART.ja.md#unity)を参照してください．MotionAI v0.9.13以前などVoiceEngine同梱版のUPMとは同時に導入しないでください．
+
+<a id="dotnet"></a>
+
+### 3. .NETに組み込む
+
+[Release v0.2.4](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.2.4) の `VoiceEngine.Core.0.2.4.nupkg` を利用します．StereoKitでは `VoiceEngine.StereoKit.0.2.4.nupkg` も使用します．NuGet.orgへの公開は行っていません．[取得・参照のコマンド](docs/QUICKSTART.ja.md#net-nuget)を参照してください．
+
+AECだけを利用する場合（マイク・ネット接続不要の最小動作例）：
+
+```csharp
+using MotionAI.DotNet;
+
+var aec = new AcousticEchoCanceller();
+var reference = new float[aec.ReferenceHistorySamples];
+var mic = new float[AcousticEchoCanceller.FrameSamples];
+var output = new float[mic.Length];
+aec.Process(reference, mic, output);
+```
+
+実際には10msごとにマイク入力と時刻の揃った再生参照履歴を渡します．Realtime通信には `UChatEngine`，デバイスとの接続には各アダプターまたは `UChatAudioProcessor` を利用します．[API利用例](docs/QUICKSTART.ja.md)に接続・再生・終了・音声調整の方法があります．
+
+<a id="android"></a>
+
+### 4. Androidで使う
+
+Markdown対応のChatと，最小構成のBasic Chatを用意しています．.NET Android workload，Android SDK/JDKを準備し，ソースのルートで実行します．
+
+```bash
+make setup
+make android-prepare
+make apk
+make install-apk
+```
+
+Basic Chatは `make basic-apk` と `make install-basic-apk` を使用します．既定のSDK/JDKは `~/Android/Sdk` と `~/Android/jdk` です．必要なら `ANDROID_SDK` / `JAVA_SDK` を指定してください．USBデバッグを許可した端末に導入し，アプリの設定画面でRealtime接続先を設定してマイク権限を許可します．APKはReleaseに添付していません．[Androidの詳細](docs/CHAT-MARKDOWN-DEV.ja.md)．
+
+## 音声処理の構成と対応状況
+
+```mermaid
+flowchart LR
+  M[マイク] --> A[AEC・VAD・送信保護]
+  A --> R[Realtimeクライアント]
+  R <--> S[Realtimeサーバ]
+  R --> P[音声再生]
+  P -. 再生参照 .-> A
+```
+
+| 実行環境 | 音声デバイス | エコー除去 |
+|---|---|---|
+| Core | ホストが供給 | Pure C# AEC（netstandard2.1 / net10.0） |
+| Avalonia Tester | PortAudio | Pure C# AEC |
+| Unity / StereoKit | 各エンジンの音声API | Pure C# AEC |
+| Android Chat / Basic Chat | Android AudioRecord / AudioTrack | Android標準AEC（利用可能な端末），または半二重・生の全二重 |
+
+v0.2.4は開発プレリリースです．全二重・ダブルトークは試験的で，実機や音響環境によって性能が異なります．AndroidにはPure C# AECを組み込んでいません．Unity Editor単体，Quest/IL2CPP，Windows，OpenAI直接接続の動作検証は未完了です．汎用の環境雑音除去も未実装です．
+
+## 開発者向け資料
+
+[API利用例](docs/QUICKSTART.ja.md) · [AECの設計](docs/AEC.ja.md) · [Realtime API](docs/UCHAT.md) · [技術ノート](TECHNICAL_NOTES.md) · [変更履歴](CHANGELOG.md) · [v0.2.4開発ノート](docs/DEV5.ja.md)
+
+```bash
+make audit build test stereokit
+make pack unity-pack verify-dist
+```
+
+APIキー，端末別プロファイル，診断録音は公開しないでください．ライセンスはMITです．

@@ -1,10 +1,116 @@
-# VoiceEngine API利用例
+# VoiceEngine API利用例（v0.2.4）
 
-[English](QUICKSTART.md)
+[English](QUICKSTART.md) · [トップへ](../README.ja.md)
 
-## 導入
+<a id="net-nuget"></a>
 
-`make pack` で生成した `dist/nuget` を通常のNuGetソースに追加し，`VoiceEngine.Core` 0.1.0を参照する．StereoKitでは `VoiceEngine.StereoKit` 0.1.0も利用できる．ProjectReferenceでもよい．Unity 6000以降は `make unity-pack` で生成した `dist/Unity/package.json` またはtgzをPackage Managerから追加する．パッケージIDは `jp.takago.voiceengine`．生成前の `adapters/Unity` はDLLを持たない．**VoiceEngine同梱版のMotionAI UPMと単体UPMは同時にインストールしない．** 単体検証には別のUnityプロジェクトを使用する．
+## .NET / NuGet
+
+GitHub CLI `gh` とMicrosoft .NET 10 SDK（`~/.dotnet`）を用意します．NuGetはGitHub Releaseの配布物を使います．以下は新しいコンソールプロジェクトへの導入例です（SDKが別の場所なら `dotnet` のパスを読み替えてください）．
+
+```bash
+mkdir VoiceEngineDemo
+cd VoiceEngineDemo
+~/.dotnet/dotnet new console --framework net10.0
+mkdir -p packages
+gh release download v0.2.4 --repo takago/VoiceEngine-DotNet \
+  --pattern 'VoiceEngine.Core.0.2.4.nupkg' \
+  --pattern 'VoiceEngine.StereoKit.0.2.4.nupkg' \
+  --dir packages
+~/.dotnet/dotnet add package VoiceEngine.Core --version 0.2.4 --no-restore
+~/.dotnet/dotnet restore --source "$PWD/packages" \
+  --source https://api.nuget.org/v3/index.json
+```
+
+下記のDSP単体例を `Program.cs` に貼り付けて `~/.dotnet/dotnet run --no-restore` で実行します．追加の復元時も同じソースを指定するか，プロジェクトのNuGet.Configに両ソースを登録してください．既存プロジェクトには同様のPackageReferenceを追加できます．ソースから作る場合は `make pack` で `dist/nuget` を生成するか，CoreのcsprojへのProjectReferenceを使います．
+
+## Unity
+
+1. Unity 6000以降で Package Manager → Add package from git URL を選び，`https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.2.4` を入力します．
+2. シーンに空のGameObjectを作り，AudioSourceと以下の `VoiceChat.cs` を追加します．このAudioSourceはVoiceEngine専用にします．
+3. [settings.example.json](../settings.example.json) を `Application.persistentDataPath` の `voiceengine-settings.json` として保存し，URL・モデル・キー・必要な音声名を編集します．ファイルがなければPlay時にConsoleに保存先が出ます．最初は `Client_Internal_Param.audioMode` を `halfDuplex` にします．
+4. Playして話しかけます．停止すると音声デバイスと接続が破棄されます．UIが必要なら `SendText` / `Interrupt` をボタン等から呼び出せます．
+
+```csharp
+using System;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+using MotionAI;
+using MotionAI.DotNet.UChat;
+using UnityEngine;
+
+[RequireComponent(typeof(AudioSource))]
+public sealed class VoiceChat : MonoBehaviour
+{
+    private UChatEngine chat;
+    private UnityUChatAudio audio;
+    private CancellationTokenSource lifetime;
+
+    async void Start()
+    {
+        lifetime = new CancellationTokenSource();
+        var token = lifetime.Token;
+        try
+        {
+            var path = Path.Combine(Application.persistentDataPath,
+                                    "voiceengine-settings.json");
+            if (!File.Exists(path))
+            {
+                Debug.LogError("Create private settings at: " + path);
+                return;
+            }
+            var cfg = JsonSerializer.Deserialize<UChatSettings>(
+                File.ReadAllText(path)) ?? throw new InvalidOperationException();
+            chat = new UChatEngine(cfg);
+            audio = new UnityUChatAudio(chat, GetComponent<AudioSource>());
+            await audio.StartAsync(token);
+            token.ThrowIfCancellationRequested();
+            await chat.ConnectAsync();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Debug.LogError("VoiceEngine: " + ex.GetType().Name);
+            StopSession();
+        }
+    }
+
+    void Update() => audio?.Tick();
+
+    public void SendText(string text) => chat?.SendText(text);
+    public void Interrupt() => chat?.Interrupt();
+
+    void StopSession()
+    {
+        audio?.Dispose();
+        audio = null;
+        chat?.Dispose();
+        chat = null;
+    }
+
+    void OnDestroy()
+    {
+        lifetime?.Cancel();
+        StopSession();
+        lifetime?.Dispose();
+    }
+}
+```
+
+この例はUnity Editorでのローカル開発向けです．ソースやAssetsにAPIキーを置かないでください．端末への配布では安全な認証方式とマイク・ネットワーク権限，接続失敗時の表示・再接続処理を追加してください．AECを使う場合は後述のデバイス別音声調整が必要です．Unity Editor/IL2CPP実機でのこの例の動作は未検証です．VoiceEngine同梱版MotionAI UPMとの併用は不可です．
+
+## StereoKit
+
+上のNuGet取得手順に加えて，既存のStereoKitプロジェクトへアダプターを追加します．
+
+```bash
+~/.dotnet/dotnet add package VoiceEngine.StereoKit --version 0.2.4 --no-restore
+~/.dotnet/dotnet restore --source "$PWD/packages" \
+  --source https://api.nuget.org/v3/index.json
+```
+
+StereoKitの初期化後に `UChatEngine` を生成し，`StereoKitUChatAudio.Start("default")` を呼び出します．`ConnectAsync()` のTaskをフレームループで監視し，毎フレーム `audio.Tick(Input.Head.position)` を実行します．下記のRealtime音声対話節にライフサイクルの具体例があります．最初は `halfDuplex` を選択してください．
 
 ## DSP単体（APIキー・ネット接続・マイク不要）
 
@@ -62,4 +168,4 @@ audio.Start("default");
 
 Unityは `Application.persistentDataPath/aec`，StereoKitは指定パス（既定 `LocalApplicationData/MotionAI/aec`）にデバイス固有のプロファイルを保存する．`HasSetupFile`，`DescribeSetup` で確認できる．異なるデバイスやバックエンドで係数を無条件に共有しない．未調整時は半二重保護となり，接続だけで測定が始まることはない．診断録音は同意を得て明示的に `aecRecordWav` を有効化し，`chat.AudioProcessing.SaveConversationTrace()` で保存する．生成音声や録音素材は原則公開しない．
 
-Android・Questではホストアプリがマイク・ネットワーク権限，スリープ復帰，保存先を管理する．リンク設定は同梱するがIL2CPP/AOTと実機動作は要検証．VoiceEngineは専用UIを提供しない．
+Android・Questではホストアプリがマイク・ネットワーク権限，スリープ復帰，保存先を管理する．リンク設定は同梱するがIL2CPP/AOTと実機動作は要検証．Coreとアダプターは組み込み先のUIを提供しない（別途TesterとAndroidアプリを用意）．Androidアプリは標準AECを利用し，Pure C# AECの音声調整には未対応．
