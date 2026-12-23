@@ -1,0 +1,8 @@
+{
+  "package": "System.Text.Encodings.Web/10.0.16",
+  "license_type": "expression",
+  "license": "MIT",
+  "upstream_documents": {
+    "LICENSE.TXT": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/LICENSE.TXT"
+  }
+}
