@@ -1,0 +1,33 @@
+# v0.2.2 (development prerelease)
+
+- Refactor Android Chat presentation, theme, settings, keyboard layout and media actions.
+- Extract external media URL/TLS policy and fetch logic; share history and local settings with Basic Chat.
+- Reduce unnecessary bubble rebuilds; cancel detached image requests, manage bitmap/emoji lifetimes and UI timers.
+- Extend ChatMediaSmoke with history and media policy regression coverage; update documentation.
+- No new user-facing features or DSP/default/protocol changes. Full duplex/double talk remain experimental.
+
+# v0.2.1 (development prerelease)
+
+- Android Styled Chat: streaming Markdown, colored text, tables, code, external raster images and audio links; optional origin-scoped TLS exceptions for images.
+- Independent settings page, four persistent themes, keyboard-aware layout, manual-scroll priority and jump to latest.
+- Local display history clearing, synthesized message sound, Android-native emoji rendering.
+- Fix Android Paint.SetTypeface binding and duplicate text messages in shared ChatView.
+- No DSP algorithm or default changes. Full duplex/double talk remain experimental; standalone Unity/Quest and Windows validation remain open.
+
+# v0.2.0 (prerelease)
+
+- Desktop PortAudio adapter and Avalonia Tester.
+- Optional Core waveform telemetry and capture-thread live VAD/DTD tuning.
+- Approximate offline trace replay and Android Avalonia Chat candidate.
+- Consolidated Android build, standalone APK, AppCompat, private settings, speaker routing and continuous playback fixes from dev1.
+- Basic Chat and Styled Chat share session logic and Android adapter; separate app IDs.
+- Added TECHNICAL_NOTES.md. dev2 builds and Styled Chat hardware verification pending.
+
+# Changelog
+
+## v0.1.0 (development prerelease)
+
+- Extract the managed audio pipeline, Realtime client, device adapters and regression tests from MotionAI-DotNet v0.9.12.
+- Remove reverse dependencies in the transport and tests. Keep DSP math, profile format, public C# namespaces and defaults unchanged.
+- Add standalone Unity UPM generation, NuGet distribution verification and API quick-start guides. Share runtime dependency and license staging with MotionAI. No duplicate device UI.
+- Full duplex/double talk remain experimental. Standalone UPM and Quest validation are required before claiming support.

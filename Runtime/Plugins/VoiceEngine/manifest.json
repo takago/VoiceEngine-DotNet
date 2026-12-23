@@ -1,0 +1,21 @@
+{
+  "voiceengine_commit": "ec73275017c2f469b7387e9cd9a27e22cfe1e235",
+  "target": "netstandard2.1",
+  "dlls": {
+    "Microsoft.Bcl.AsyncInterfaces.dll": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75",
+    "System.IO.Pipelines.dll": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c",
+    "System.Runtime.CompilerServices.Unsafe.dll": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297",
+    "System.Text.Encodings.Web.dll": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568",
+    "System.Text.Json.dll": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b",
+    "VoiceEngine.Core.dll": "d4744e2090a561709cddcb39049fdcb6a19fa843a4a7b8e86989528acee654ee"
+  },
+  "sources": {
+    "VoiceEngine.Core.dll": "project",
+    "Microsoft.Bcl.AsyncInterfaces.dll": "Microsoft.Bcl.AsyncInterfaces/10.0.16",
+    "System.IO.Pipelines.dll": "System.IO.Pipelines/10.0.16",
+    "System.Runtime.CompilerServices.Unsafe.dll": "System.Runtime.CompilerServices.Unsafe/6.1.2",
+    "System.Text.Encodings.Web.dll": "System.Text.Encodings.Web/10.0.16",
+    "System.Text.Json.dll": "System.Text.Json/10.0.16"
+  },
+  "status": "Development; Unity compile and AOT verification required"
+}
