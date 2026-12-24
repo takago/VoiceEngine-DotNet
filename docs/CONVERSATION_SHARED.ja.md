@@ -1,4 +1,4 @@
-# KonnyakuTalk / LanguagePractice の責務と依存関係
+# VE App. KonnyakuTalk / VE App. LanguageTrainer の責務と依存関係
 
 音声合成をアプリや UI から分離し，`src/VoiceEngine.Speech` を独立した .NET 10 ライブラリとして両アプリから参照します．Avalonia・Android・Core・アダプタへの依存はなく，MP3 デコード用 NLayer の依存はこのライブラリだけが持ちます．既存 Core / Unity / StereoKit / Chat には依存を追加しません．現段階では新規 NuGet / UPM の配布対象にせず，ソースから ProjectReference で利用する試験的なライブラリです．
 
@@ -24,3 +24,7 @@
 `make audit` で依存関係の境界を確認します．`make konnyaku-test practice-test` で既存の履歴・マイク保留・音量補正と，独立ライブラリの模擬 HTTP 応答（MP3/WAV，SSE/WAV，異常応答，キャンセル）を確認します．実サーバや API キーは不要です．
 
 `make konnyaku-apk practice-apk` の後，実機で設定保存，言語切替，通訳・練習，カードの翻訳・再生・削除，音量，マイク停止，通常と試験的ストリーミングの再生を確認してください．
+
+## v0.3.2の追加構成
+
+LanguageTrainer固有の `PracticeDialogueClient`（Chat Completions），`PracticeConversationController`（会話支援ポリシー・PCM活動判定），`PracticeProactive`（UIとの連携）を追加しました．`VoiceEngine.Speech` は変更せず，音声合成・デコードを引き続き担当します．Coreの `InputPending` と `TryHoldMicrophoneWhenIdle` は任意のローカル自動発話に利用できる状態確認・排他的マイク保護です．既存の `Busy` の意味と通常の送受信動作は変更していません．

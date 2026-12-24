@@ -1,29 +1,55 @@
-# LanguagePractice 0.1.0（Android・開発プレリリース）
+# VE App. LanguageTrainer 0.2.0（Android）
 
-VoiceEngine-DotNetを利用する独立した外国語会話練習サンプルです．KonnyakuTalkとは別のアプリとしてインストールでき，対面通訳はKonnyakuTalkで行います．
+AIの質問に答えながら外国語の会話を練習する独立アプリです．旧LanguagePracticeの上位版で，Android IDと既存設定を維持しています．対面通訳には [VE App. KonnyakuTalk](KONNYAKUTALK.ja.md) を利用してください．
 
-## ビルド・設定
+## 1．導入
 
 ```bash
 make android-prepare
-make practice-test
-make practice-apk
-make install-practice-apk
-make practice-settings
-make practice-tts-settings
+make trainer-test
+make trainer-apk
+make install-trainer-apk
 ```
 
-`practice-settings` は `~/Downloads/MotionAI-settings.json`，`practice-tts-settings` は `~/Downloads/interpreter-tts.json` を新しいアプリの非公開領域に転送します．TTS設定の書式は [KonnyakuTalk](KONNYAKUTALK.ja.md) と同じです．日英の音声形式・転送方式は個別指定でき，既定は通常・MP3です．既存アプリの非公開設定・APIキーは自動コピーしません．上の転送コマンドは新しいアプリだけを停止・更新します．端末のUSBデバッグとdebug APKが必要です．設定画面から手動設定することもできます．
+初回の接続先設定を取り込む場合だけ，次を実行します．既存設定を引き続き使う場合は不要です．
 
-設定の「会話練習」で練習言語（日本語・英語），レベル（初級・標準・上級），会話場面と相手の役割，任意の改善案を指定します．会話用LLMのHTTPS URL（`/v1/chat/completions` まで），公開モデル名，APIキーを設定します．「リアルタイム通信の接続先を使用」はURLとキーをコピーしますが，モデル名は別途入力してください．AI対話試験，Realtime接続・翻訳試験，日英TTS試聴を行い，設定を保存します．会話画面に戻って開始し，話しかけてください．
+```bash
+make trainer-settings
+make trainer-tts-settings
+```
 
-## 動作
+それぞれ `~/Downloads/MotionAI-settings.json` と `~/Downloads/interpreter-tts.json` を転送します．既存の `practice-*` ターゲットも引き続き利用できます．
 
-- Realtimeの接続先で音声を認識し，原文と翻訳を取得します．独立した音声認識APIの設定は不要です．会話用LLMへ原文と直近16発話を送り，練習言語での返答，翻訳，任意の改善案をJSONで受け取ります．AIの返答だけを読み上げます．
-- 全画面の会話履歴に自分とAIを表示します．カードの翻訳・再生・削除，左右／マージ／個別の表示切替を利用できます．日本語・英語の履歴はメモリ内で分離し，各最大24発話です．
-- AI応答待ち・読み上げ中の音声入力は破棄する半二重方式です．読み上げ終了後に話してください．マイク停止操作は通信送信・保留を停止しますが，端末内の音声取得自体は継続します．
-- 会話用LLM，Realtime，TTSはそれぞれ対応するAPI・モデルが必要です．会話内容は設定先に送られます．TLS検証無効化は信頼できる開発環境に限ります．APIキーはアプリ非公開領域に保存されますが暗号化保管ではありません．
+## 2．設定
 
-Android ID: `jp.takago.voiceengine.languagepractice`．KonnyakuTalkのID・設定は変更しません．共通の履歴・入力保留処理は `apps/VoiceEngine.ConversationShared`，音声デコード・音量補正は `src/VoiceEngine.Speech` にあります．アプリ固有UIと会話LLM処理は独立しています．自動試験AI，読み上げ速度調整，AIからの会話開始は未実装です．Android実機での動作確認が必要です．
+| 設定 | 内容 |
+|---|---|
+| 練習する言語 | 英語・日本語 |
+| 言語レベル | 初級・標準・上級（手動） |
+| 会話場面・相手の役割 | 日常会話，旅行，研究発表など |
+| 表現の改善案 | 任意の添削表示（読み上げない） |
+| AIから会話を開始 | 既定ON，無効化可能 |
+| 無言時にAIから話しかける | 既定ON，無効化可能 |
+| 回答待ち時間 | 5〜60秒，既定15秒 |
+| Reasoning effort | auto（省略），none，low，medium，high |
 
-開発者向け：[共通処理の構成と回帰試験](CONVERSATION_SHARED.ja.md)．
+会話用LLMはHTTPSの `/v1/chat/completions` までのURL，モデル名，APIキーを設定します．Realtime接続先からURLとキーをコピーできますが，モデル名は別途入力します．Reasoning effortは会話用LLMの設定です．Gateway Realtime側の推論強度は管理画面のプロファイルで設定します．非対応のLLMではautoを使用してください．
+
+Realtime接続・翻訳試験，AI対話試験，日英TTS試聴を行い，設定を保存します．音声合成の既定はMP3で，既存の明示的なWAV・ストリーミング指定も維持します．
+
+## 3．会話練習
+
+開始するとAIが最初の質問を生成します．ユーザが先に話せばそちらを優先します．回答後はAIが練習レベルに応じた短い質問を続けます．無言が続くとヒント・質問の言い換え，簡単な回答例，新しい話題の順に最大3回まで支援します．実際の回答を受けると回数はリセットされます．
+
+会話支援の生成中はマイクを受け付け，ユーザの発話を検出すれば自動質問を破棄します．通常応答の生成・音声合成・読み上げ中は従来どおり半二重です．マイク停止・処理中・設定画面では無言タイマーを進めません．
+
+カードの翻訳・再生・削除と左右／マージ／個別表示を利用できます．履歴は言語ごとにメモリ内で管理し，直近16発話を会話用LLMへ送ります．AIの返答だけを読み上げます．
+
+## 4．制限と互換性
+
+- Android ID `jp.takago.voiceengine.languagepractice`，設定ファイル `practice-options.json`，内部プロジェクト名を維持します．同じ署名鍵なら既存APKを更新できます．
+- 自動発話はサーバVADと端末のPCM活動を保守的に検査します．騒音や小さな声，通信遅延によっては支援を見送る場合や競合する場合があります．実機で確認してください．
+- マイク停止は送信・保留を止めますが，端末内の音声取得自体は継続します．自動生成のキャンセルはバックエンドでの計算停止を保証しません．
+- APIキーはアプリ非公開領域に保存しますが暗号化保管ではありません．TLS検証無効化は信頼できる開発環境に限ります．会話は設定先サーバへ送信されます．
+
+[共通処理の構成](CONVERSATION_SHARED.ja.md) · [技術ノート](../TECHNICAL_NOTES.md)

@@ -14,7 +14,7 @@ public sealed partial class ChatView
     {
         var root=new Grid{RowDefinitions=new RowDefinitions("Auto,*,Auto,Auto"),Margin=new Thickness(12)};
         var header=new StackPanel{Spacing=5};
-        header.Children.Add(new TextBlock{Text="VoiceEngine Basic Chat",FontSize=22});
+        header.Children.Add(new TextBlock{Text="VE App. BasicChat",FontSize=22});
         header.Children.Add(status);header.Children.Add(meter);header.Children.Add(Row(start,stop));header.Children.Add(Row(interrupt,mute));
         Grid.SetRow(header,0);root.Children.Add(header);
         dialog.MinHeight=0;

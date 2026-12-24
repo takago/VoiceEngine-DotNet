@@ -28,13 +28,13 @@ public sealed partial class PracticeView
     Control SettingsLayout()
     {
         TextButton(testRealtime,"接続・翻訳試験");TextButton(testJa,"日本語を試聴");TextButton(testEn,"英語を試聴");
-        var body=Stack(new TextBlock{Text="設定",FontSize=24,FontWeight=FontWeight.SemiBold},Label("対話を停止して設定・試験を行ってください．変更は保存し，次回接続から適用します．"),
+        var body=Stack(new TextBlock{Text=PracticeApp.Title,FontSize=20,FontWeight=FontWeight.SemiBold},Label("対話を停止して設定・試験を行ってください．変更は保存し，次回接続から適用します．"),
             PracticeSettings(),
             Section("リアルタイム通信","接続と翻訳の確認",LabeledField("URL（WSS）",url),LabeledField("モデル名",model),LabeledField("APIキー",key),extensions,testRealtime,ResultBox(realtimeResult)),
             Section("日本語音声合成","日本語の音声合成・再生",ja.Layout(),testJa,ResultBox(jaResult)),
             Section("英語音声合成","英語の音声合成・再生",en.Layout(),testEn,ResultBox(enResult)),
             Section("発話検出","無音時間を長くすると文が途中で切れにくくなります．しきい値を下げると小さい声に反応しやすくなります．",vadSilenceLabel,vadSilence,vadSensitivityLabel,vadSensitivity),
-            Section("音声処理","Android標準のエコーキャンセル（AEC）を推奨します．AI応答・再生中の発話は破棄します．ストリーミングは試験機能です．音声合成の設定ごとに対応する転送方式を選択してください．",native,normalizeVolume),
+            Section("音声処理","Android標準のエコーキャンセル（AEC）を推奨します．通常のAI応答・再生中の発話は破棄します．自動質問の生成中は発話できます．ストリーミングは試験機能です．音声合成の設定ごとに対応する転送方式を選択してください．",native,normalizeVolume),
             new Expander{Header="通信セキュリティ",HorizontalAlignment=Avalonia.Layout.HorizontalAlignment.Stretch,Content=Stack(skipRealtimeTls,skipHttpTls,Label("警告：証明書検証の無効化は信頼できる開発環境に限ってください．"))},
             new Expander{Header="診断情報",HorizontalAlignment=Avalonia.Layout.HorizontalAlignment.Stretch,Content=Stack(bufferStatus,ResultBox(diagnostics))},
             Label("設定保存ではAPIキーも端末の非公開領域に保存されます．"));

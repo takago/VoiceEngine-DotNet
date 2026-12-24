@@ -24,9 +24,9 @@ public sealed class ChatApp : Avalonia.Application
 {
     internal static ChatView? View {get;private set;}
 #if VOICEENGINE_STYLED
-    internal const string Title="VoiceEngine Chat";
+    internal const string Title="VE App. Chat";
 #else
-    internal const string Title="VoiceEngine Basic Chat";
+    internal const string Title="VE App. BasicChat";
 #endif
     public override void Initialize()
     {

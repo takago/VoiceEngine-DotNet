@@ -1,4 +1,4 @@
-# KonnyakuTalk 0.2.0（開発プレリリース）
+# VE App. KonnyakuTalk 0.2.1（Android）
 
 スマートフォン1台を向かい合う二人の間に置いて使う日英双方向音声通訳アプリ．VoiceEngine-DotNetの独立Androidアプリで，ChatとBasic Chatは置き換えません．
 
@@ -47,6 +47,6 @@ Android標準AECが利用できる端末を推奨します．再生中の発話�
 
 Coreへの新しい外部依存はありません．Androidアプリの間接依存ライセンスは配布APKを公開する前に別途確認してください．本リリースはAPKを添付しません．
 
-AIとの会話練習は独立した [LanguagePractice](LANGUAGE_PRACTICE.ja.md) を使用してください．
+AIとの会話練習は独立した [VE App. LanguageTrainer](LANGUAGE_PRACTICE.ja.md) を使用してください．
 
 開発者向け：[共通処理の構成と回帰試験](CONVERSATION_SHARED.ja.md)．

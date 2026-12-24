@@ -20,6 +20,28 @@ var snapshot=chat.ResponseSnapshot;Need(snapshot.Text=="こんにちは！"&&sna
 const string done="{\"type\":\"response.done\",\"response\":{\"id\":\"r1\",\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"status\":\"completed\",\"name\":\"test\",\"call_id\":\"c1\",\"arguments\":\"{}\"}]}}";
 ws.Push(done);ws.Push(done);await ws.Expect("conversation.item.create");await ws.Expect("response.create");Need(invoked==1,"duplicate tool call");Need(chat.Audio.Count==2,"audio received");int staleEpoch=chat.Audio.Epoch;chat.Interrupt();Need(chat.Audio.Count==0,"interrupt cleared audio");chat.MarkAudioDelivered(24000,1,staleEpoch);Need(!chat.PlaybackActive,"stale device callback restored cancelled playback");Need(chat.ResponseSnapshot.Epoch>snapshot.Epoch&&chat.ResponseSnapshot.Text=="","speech epoch invalidation");Console.WriteLine("UChatSmoke PASS");
 
+// Proactive application guard: protect the VAD -> ASR -> response-created gap.
+var idleWs=new FakeSocket();
+using(var idleChat=new UChatEngine(s,(_,_,_,_)=>Task.FromResult<WebSocket>(idleWs))){
+    var opening=idleChat.ConnectAsync();await idleWs.Expect("session.update");idleWs.Push("""{"type":"session.updated"}""");await opening.WaitAsync(TimeSpan.FromSeconds(5));
+    var observed=idleChat.ResponseSnapshot;
+    idleWs.Push("""{"type":"input_audio_buffer.speech_started"}""");
+    Need(SpinWait.SpinUntil(()=>idleChat.InputPending,TimeSpan.FromSeconds(5)),"speech pending");
+    Need(!idleChat.TryHoldMicrophoneWhenIdle(observed.Epoch,observed.ResponseId),"cannot hold during speech");
+    idleWs.Push("""{"type":"input_audio_buffer.speech_stopped"}""");
+    idleWs.Push("""{"type":"conversation.item.input_audio_transcription.completed","transcript":"hello"}""");
+    Need(SpinWait.SpinUntil(()=>idleChat.UserText=="hello",TimeSpan.FromSeconds(5)),"transcript complete");
+    Need(idleChat.InputPending&&!idleChat.TryHoldMicrophoneWhenIdle(observed.Epoch,observed.ResponseId),"ASR to response gap protected");
+    idleWs.Push("""{"type":"response.created","response":{"id":"idle-test"}}""");
+    Need(SpinWait.SpinUntil(()=>idleChat.Busy,TimeSpan.FromSeconds(5)),"translation busy");
+    Need(!idleChat.TryHoldMicrophoneWhenIdle(observed.Epoch,observed.ResponseId),"busy guard");
+    idleWs.Push("""{"type":"response.done","response":{"id":"idle-test","status":"completed","output":[]}}""");
+    Need(SpinWait.SpinUntil(()=>idleChat.ResponseSnapshot.Completed,TimeSpan.FromSeconds(5)),"translation complete");
+    Need(!idleChat.InputPending&&!idleChat.TryHoldMicrophoneWhenIdle(observed.Epoch,observed.ResponseId),"stale snapshot guard");
+    var current=idleChat.ResponseSnapshot;Need(idleChat.TryHoldMicrophoneWhenIdle(current.Epoch,current.ResponseId)&&idleChat.MicMuted,"atomic idle hold");
+    await idleWs.Expect("input_audio_buffer.clear");idleChat.MicMuted=false;
+}
+
 // Grouping must not change the Realtime session.update payload.
 foreach(bool extensions in new[]{true,false})
 {

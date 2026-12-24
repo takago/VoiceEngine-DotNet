@@ -40,7 +40,6 @@ public sealed partial class PracticeView : UserControl
     readonly Slider vadSensitivity=new(){Minimum=0.10,Maximum=0.90,Value=0.45,TickFrequency=0.05,IsSnapToTickEnabled=true};
     readonly TextBlock vadSilenceLabel=Label("発話終了までの無音時間: 800 ms");
     readonly TextBlock vadSensitivityLabel=Label("発話検出しきい値: 0.45");
-    readonly TextBlock statusJp=new(){Text="未接続",FontSize=12,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap};
     bool volumeReady;
     HistoryMode jaMode=HistoryMode.Chat, enMode=HistoryMode.Chat;
     readonly Button jaHistoryMode=new(), enHistoryMode=new();
@@ -65,7 +64,6 @@ public sealed partial class PracticeView : UserControl
     bool userMuted;
     bool settingsVisible;
     readonly TextBlock status=new(){Text="未接続 / Offline",TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center};
-    readonly TextBlock statusEn=new(){Text="Offline",TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center};
     readonly StackPanel jpHistory=new(){Spacing=3}, enHistory=new(){Spacing=3};
     readonly Dictionary<long,HistoryView> jpCards=new(), enCards=new();
     readonly ScrollViewer jpScroll=new(), enScroll=new();
@@ -86,11 +84,11 @@ public sealed partial class PracticeView : UserControl
         if (english == (visibleLanguage == "en"))
             RefreshPanel(english?enHistory:jpHistory,english?enScroll:jpScroll,english?enCards:jpCards,english,false);
     }
-    Border Panel(string title,ScrollViewer scroll,StackPanel history,string bg,TtsFields tts,TextBlock? secondary=null)
+    Border Panel(string title,ScrollViewer scroll,StackPanel history,string bg,TtsFields tts)
     {
         scroll.Content=history;scroll.VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         scroll.HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
-        var g=new Grid{RowDefinitions=new RowDefinitions("Auto,*,Auto"),RowSpacing=3};
+        var g=new Grid{RowDefinitions=new RowDefinitions("Auto,*"),RowSpacing=3};
         bool english=ReferenceEquals(history,enHistory);
         var header=new Grid{ColumnDefinitions=new ColumnDefinitions("Auto,Auto,*"),ColumnSpacing=5};
         header.Children.Add(new TextBlock{Text=title,FontSize=17,FontWeight=FontWeight.SemiBold,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center});
@@ -100,17 +98,16 @@ public sealed partial class PracticeView : UserControl
         Grid.SetColumn(mode,1);header.Children.Add(mode);
         var volumeControl=tts.VolumeLayout(SavePanelVolumes,english);Grid.SetColumn(volumeControl,2);header.Children.Add(volumeControl);
         g.Children.Add(header);Grid.SetRow(scroll,1);g.Children.Add(scroll);
-        if(secondary!=null){Grid.SetRow(secondary,2);g.Children.Add(secondary);}
         return new Border{Background=Color(bg),CornerRadius=new CornerRadius(16),Padding=new Thickness(5),Child=g};
     }
     public PracticeView()
     {
         FontFamily=new FontFamily("avares://VoiceEngine.LanguagePractice/Assets/Fonts#Noto Sans CJK JP");
-        enPanel=Panel("English",enScroll,enHistory,"#20344A",en,statusEn);
-        var jpPanel=Panel("日本語",jpScroll,jpHistory,"#203D37",ja,statusJp);
+        enPanel=Panel("English",enScroll,enHistory,"#20344A",en);
+        var jpPanel=Panel("日本語",jpScroll,jpHistory,"#203D37",ja);
         var body=new Grid{RowDefinitions=new RowDefinitions("*,*"),RowSpacing=5,Margin=new Thickness(5)};
         body.Children.Add(enPanel);Grid.SetRow(jpPanel,1);body.Children.Add(jpPanel);
-        TextButton(start,"開始");TextButton(microphone,"マイク停止");TextButton(settingsButton,"設定");TextButton(clear,"消去");
+        TextButton(start,"開始",38);TextButton(microphone,"マイク停止",38);TextButton(settingsButton,"設定",38);TextButton(clear,"消去",38);
         microphone.FontSize=13;
         status.FontSize=12;status.MaxHeight=44;
         var toolbar=new Grid{ColumnDefinitions=new ColumnDefinitions("*,1.5*,*,*"),ColumnSpacing=4};
@@ -130,7 +127,7 @@ public sealed partial class PracticeView : UserControl
         applyPracticeLayout=()=>{enPanel.IsVisible=visibleLanguage!="ja";jpPanel.IsVisible=visibleLanguage!="en";Grid.SetRowSpan(enPanel,visibleLanguage=="en"?2:1);Grid.SetRow(jpPanel,visibleLanguage=="ja"?0:1);Grid.SetRowSpan(jpPanel,visibleLanguage=="ja"?2:1);};
         start.Click+=async(_,_)=>{if(transitioning||engine!=null){await Stop();}else{ShowPage(false);await Start();}};
         microphone.Click+=(_,_)=>ToggleMicrophone();
-        clear.Click+=(_,_)=>{conversation.Clear();RefreshHistory(false);};
+        clear.Click+=(_,_)=>{if(speaking||transitioning||engine?.Busy==true||engine?.InputPending==true||(engine is {} current&&HasPendingResponse(current)))return;CancelProactive();conversationController.Suppress(Now);conversation.Clear();RefreshHistory(false);};
         timer.Tick+=(_,_)=>Tick();AttachedToVisualTree+=(_,_)=>timer.Start();DetachedFromVisualTree+=(_,_)=>{timer.Stop();Suspend();};
         LoadSettings();LoadLocalOptions();LoadPanelVolumes();LoadPractice();ShowPractice(ReadPractice());
         vadSilence.PropertyChanged+=(_,e)=>{if(e.Property==Slider.ValueProperty)UpdateVadLabels();};
@@ -154,15 +151,15 @@ public sealed partial class PracticeView : UserControl
         microphone.Background=userMuted?Color("#963D42"):null;microphone.Foreground=userMuted?Brushes.White:null;
         microphone.IsEnabled=connected&&!transitioning;
         settingsButton.IsEnabled=!testing&&!transitioning;
-        clear.IsEnabled=!settingsVisible&&!testing;
+        clear.IsEnabled=!settingsVisible&&!testing&&!transitioning&&!speaking&&engine?.Busy!=true&&engine?.InputPending!=true;
         DiagnosticButtons();
     }
     void ToggleMicrophone(){
         if(engine is not {Connected:true} e||captureBuffer is not {} input||transitioning)return;
-        userMuted=!userMuted;
+        userMuted=!userMuted;CancelProactive();conversationController.ResetWait(Now);
         // Serialize the user's gate change with Feed. The automatic TTS hold remains independent.
-        input.SetUserMuted(userMuted,()=>{if(userMuted)e.MicMuted=true;else if(!speaking&&!e.Busy&&!e.PlaybackActive&&!HasPendingResponse(e))e.MicMuted=false;});
-        if(userMuted){status.Text="マイク停止中 / Muted";statusJp.Text="マイク停止中";statusEn.Text="Muted";}
+        input.SetUserMuted(userMuted,()=>{if(userMuted)e.MicMuted=true;else if(!speaking&&!e.Busy&&!e.InputPending&&!e.PlaybackActive&&!HasPendingResponse(e))e.MicMuted=false;});
+        if(userMuted){status.Text="マイク停止中 / Muted";}
         Buttons();
     }
     bool HasPendingResponse(UChatEngine e){var snapshot=e.ResponseSnapshot;return snapshot.Completed&&snapshot.ResponseId.Length>0&&snapshot.Epoch+":"+snapshot.ResponseId!=handled;}
@@ -180,35 +177,39 @@ public sealed partial class PracticeView : UserControl
             e=new UChatEngine(cfg);
             bool useNative=native.IsChecked==true;
             var input=new InterpreterCaptureBuffer(false);
-            var connectedEngine=e;
-            a=new AndroidAudio(e,useNative,pcm=>{if(connectedEngine.Connected)input.Feed(pcm,connectedEngine.TrySendRawPcm);});
+            var connectedEngine=e;var activity=new PracticeSpeechActivity();
+            a=new AndroidAudio(e,useNative,pcm=>{if(connectedEngine.Connected)lock(activity.Gate){activity.Observe(pcm,Now);input.Feed(pcm,connectedEngine.TrySendRawPcm);}});
             status.Text="接続中…";
             await Task.Run(a.Start);cts.Token.ThrowIfCancellationRequested();await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),cts.Token);cts.Token.ThrowIfCancellationRequested();
-            engine=e;audio=a;captureBuffer=input;bufferStatus.Text="入力保留 0.0秒 / 破棄 0.0秒";handled="";notice="";e=null;a=null;status.Text="話してください / Ready";
+            engine=e;audio=a;captureBuffer=input;speechActivity=activity;conversationController.Start(Now,practice.AiStartsConversation);bufferStatus.Text="入力保留 0.0秒 / 破棄 0.0秒";handled="";notice="";e=null;a=null;status.Text="話してください / Ready";
         }catch(Exception ex){status.Text=ex is OperationCanceledException?"中止しました．":"開始失敗: "+Explain(ex);try{if(a!=null)await Task.Run(a.Dispose);}finally{e?.Dispose();if(ReferenceEquals(lifetime,cts))lifetime=null;cts.Dispose();}}
         finally{transitioning=false;Buttons();}
     }
     async Task Stop(string? reason=null)
     {
-        lifetime?.Cancel();if(transitioning)return;
+        lifetime?.Cancel();CancelProactive();proactiveLife=null;if(transitioning)return;
         conversation.FinishRun();RefreshHistory(false);
-        transitioning=true;var e=engine;var a=audio;var c= lifetime;engine=null;audio=null;lifetime=null;captureBuffer=null;speaking=false;userMuted=false;statusEn.Text="Offline";statusJp.Text="未接続";Buttons();
+        transitioning=true;var e=engine;var a=audio;var c= lifetime;engine=null;audio=null;lifetime=null;captureBuffer=null;speechActivity=null;speaking=false;userMuted=false;Buttons();
         try{await Task.Run(()=>{try{a?.Dispose();}finally{e?.Dispose();}});}finally{c?.Dispose();transitioning=false;status.Text=reason??"未接続 / Offline";Buttons();}
     }
     internal void Suspend(){diagnosticLife?.Cancel();_ = Stop();}
     void Tick()
     {
         if(engine is not { } e)return;
+        clear.IsEnabled=!settingsVisible&&!transitioning&&!speaking&&!e.Busy&&!e.InputPending&&!HasPendingResponse(e);
         if(!e.Connected||!string.IsNullOrEmpty(audio?.Fault)){_ = Stop(audio?.Fault is {Length:>0} f?f:e.Status);return;}
         if(captureBuffer is { } input){var state=input.State;bufferStatus.Text=$"入力保留 {state.Frames*0.02:F1}秒 / 破棄累計 {state.Dropped*0.02:F1}秒（無音を含む）";}
-        if(speaking){if(userMuted){statusJp.Text="マイク停止中";statusEn.Text="Muted";status.Text="マイク停止中 / 音声処理中";}return;}
+        if(speaking){conversationController.ResetWait(Now);if(userMuted){status.Text="マイク停止中 / 音声処理中";}return;}
         var snap=e.ResponseSnapshot;
         var id=snap.Epoch+":"+snap.ResponseId;
         if(snap.Completed&&snap.ResponseId.Length>0&&id!=handled){handled=id;_ = Speak(e,snap.Text);return;}
-        if(!userMuted&&e.MicMuted&&!e.Busy&&!e.PlaybackActive){e.MicMuted=false;notice="翻訳応答が完了しませんでした．";}
-        if(userMuted){status.Text="マイク停止中 / Muted";statusJp.Text="マイク停止中";statusEn.Text="Muted";return;}
-        status.Text=e.Busy?"翻訳中 / Translating":notice.Length>0?notice:"AI対話：話してください";
-        statusJp.Text=e.Busy?"翻訳中":"話してください";statusEn.Text=e.Busy?"Translating":"Ready";
+        if(!userMuted&&e.MicMuted&&!e.Busy&&!e.InputPending&&!e.PlaybackActive){e.MicMuted=false;notice="翻訳応答が完了しませんでした．";}
+        if(userMuted){CancelProactive();conversationController.ResetWait(Now);status.Text="マイク停止中 / Muted";return;}
+        PollProactive(e);
+        if(speaking)return;
+        bool processing=e.Busy||e.InputPending;
+        status.Text=processing?"音声認識・翻訳中":proactiveLife!=null?"AIが質問を考えています…（発話できます）":notice.Length>0?notice:"AI対話：話してください";
+
     }
     void RefreshHistory(bool scrollToEnd)
     {
@@ -229,8 +230,8 @@ public sealed partial class PracticeView : UserControl
         if(transitioning||testing||speaking){status.Text="処理終了後に再生してください / Please wait";return;}
         if(engine is not { } e){await RunDiagnostic("カード再生",async ct=>{var config=language=="ja"?ja.Read():en.Read();string info="";foreach(var part in parts){ct.ThrowIfCancellationRequested();info=await TestTts(config,part,ct);}return info;});status.Text=diagnostics.Text.Split('\n')[0];return;}
         var snap=e.ResponseSnapshot;
-        if(!e.Connected||e.Busy||e.PlaybackActive||(snap.Completed&&snap.ResponseId.Length>0&&snap.Epoch+":"+snap.ResponseId!=handled)){status.Text="処理終了後に再生してください / Please wait";return;}
-        await PlayTurn(e,language,parts);
+        if(!e.Connected||e.Busy||e.InputPending||e.PlaybackActive||(snap.Completed&&snap.ResponseId.Length>0&&snap.Epoch+":"+snap.ResponseId!=handled)){status.Text="処理終了後に再生してください / Please wait";return;}
+        CancelProactive();conversationController.ResetWait(Now);await PlayTurn(e,language,parts);
     }
     async Task Speak(UChatEngine e,string raw)
     {
@@ -242,9 +243,9 @@ public sealed partial class PracticeView : UserControl
     }
     async Task PlayTurn(UChatEngine e,string language,IReadOnlyList<string> parts)
     {
-        speaking=true;var token=lifetime!.Token;var input=captureBuffer;e.MicMuted=true;notice="";
+        speaking=true;var token=lifetime!.Token;var input=captureBuffer;e.MicMuted=true;input?.SetPlaying(true,discardPending:true);notice="";
         try{
-            status.Text="音声合成中 / Synthesizing";statusJp.Text="音声合成中";statusEn.Text="Synthesizing";
+            status.Text="音声合成中 / Synthesizing";
             bool japanese=language=="ja";var config=japanese?jpConfig!:enConfig!;config.VolumePercent=japanese?ja.VolumePercent:en.VolumePercent;
             bool began=false;
             async Task Enqueue(byte[] pcm){
@@ -252,7 +253,7 @@ public sealed partial class PracticeView : UserControl
                 if(pcm.Length/2>e.Audio.CapacitySamples)throw new IOException("Translation exceeds playback buffer");
                 var until=DateTime.UtcNow.AddSeconds(130);
                 while(e.Audio.Count>48000||e.Audio.Count+pcm.Length/2>e.Audio.CapacitySamples){await Task.Delay(40,token);if(!e.Connected||DateTime.UtcNow>until)throw new IOException("Playback queue timeout");}
-                if(!began){began=true;input?.SetPlaying(true);status.Text=input?.CaptureWhilePlaying==true?"音声再生中 / Speaking":"音声再生中・お待ちください / Please wait";statusJp.Text=input?.CaptureWhilePlaying==true?"音声再生中":"お待ちください";statusEn.Text=input?.CaptureWhilePlaying==true?"Speaking":"Please wait";}
+                if(!began){began=true;input?.SetPlaying(true);status.Text=input?.CaptureWhilePlaying==true?"音声再生中 / Speaking":"音声再生中・お待ちください / Please wait";}
                 e.Audio.Append(pcm);
             }
             // Replay a grouped card one original fragment at a time. Keep the input gate
@@ -260,6 +261,7 @@ public sealed partial class PracticeView : UserControl
             foreach(var text in parts){
                 token.ThrowIfCancellationRequested();string info;
                 info=await SynthesizeTo(config,text,sessionSkipHttpTls,sessionNormalize,Enqueue,token);
+                token.ThrowIfCancellationRequested();if(!ReferenceEquals(engine,e))return;
                 diagnostics.Text=(japanese?"日本語音声合成":"英語音声合成")+"\n"+info;
                 var deadline=DateTime.UtcNow.AddSeconds(e.Audio.Count/24000.0+15);
                 do{await Task.Delay(100,token);if(!e.Connected||DateTime.UtcNow>deadline)throw new IOException("Playback timeout");}while(e.Audio.Count>0||e.PlaybackActive);
@@ -267,7 +269,7 @@ public sealed partial class PracticeView : UserControl
             await Task.Delay(350,token);
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){if(ReferenceEquals(engine,e)){e.Audio.Clear();notice="音声合成失敗："+Explain(ex);diagnostics.Text=notice;await Task.Delay(350);}}
-        finally{input?.SetPlaying(false);if(ReferenceEquals(engine,e)){ReleaseAutomaticMute(e);speaking=false;}}
+        finally{input?.SetPlaying(false);if(ReferenceEquals(engine,e)){ReleaseAutomaticMute(e);speaking=false;conversationController.ResetWait(Now);}}
     }
 
 }

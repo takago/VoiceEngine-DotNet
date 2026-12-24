@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.2
+
+- Standardize application display names as VE App. …; rename LanguagePractice to LanguageTrainer without changing Android IDs, project paths or settings.
+- Add opening questions, level-aware prompts, optional silence assistance (5–60 seconds, up to three attempts) and cancellation on learner activity.
+- Add Chat Completions reasoning effort (auto/none/low/medium/high), preserving omission for auto.
+- Separate dialogue HTTP client and local conversation policy; add conservative input-state and microphone admission guards.
+- Keep speech delivery, AEC algorithms and other app functionality unchanged. Android acoustic and backend interoperability require device testing.
+- Restructure documentation and add policy/wire/transport regression cases.
+
 ## v0.3.1 (development prerelease)
 
 - Improve KonnyakuTalk UI, history layouts, per-language volume and language levels, and microphone pause.

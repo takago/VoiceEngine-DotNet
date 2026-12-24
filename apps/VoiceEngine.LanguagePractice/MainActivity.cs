@@ -23,7 +23,7 @@ public sealed class MainActivity : AvaloniaMainActivity<PracticeApp>
 public sealed class PracticeApp : Avalonia.Application
 {
     internal static PracticeView? View {get;private set;}
-    internal const string Title="LanguagePractice";
+    internal const string Title="VE App. LanguageTrainer";
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());

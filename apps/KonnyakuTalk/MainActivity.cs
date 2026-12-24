@@ -23,7 +23,7 @@ public sealed class MainActivity : AvaloniaMainActivity<InterpreterApp>
 public sealed class InterpreterApp : Avalonia.Application
 {
     internal static InterpreterView? View {get;private set;}
-    internal const string Title="KonnyakuTalk";
+    internal const string Title="VE App. KonnyakuTalk";
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());

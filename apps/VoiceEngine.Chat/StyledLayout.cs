@@ -44,7 +44,7 @@ public sealed partial class ChatView
         void ShowSettings(bool show){pointerDown=false;if(show)refreshTrust?.Invoke();chatVisible=!show;root.IsVisible=!show;settingsPage.IsVisible=show;if(!show)FollowEnd();}
         var header=new StackPanel{Spacing=8,Margin=new Thickness(0,0,0,8)};
         var titleRow=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto,Auto")};
-        var title=new StackPanel{Spacing=1};title.Children.Add(new TextBlock{Text="VoiceEngine",FontSize=24,FontWeight=FontWeight.SemiBold,Foreground=ForegroundInk});
+        var title=new StackPanel{Spacing=1};title.Children.Add(new TextBlock{Text="VE App. Chat",FontSize=24,FontWeight=FontWeight.SemiBold,Foreground=ForegroundInk});
         title.Children.Add(Label("REALTIME CHAT",10,AccentInk));titleRow.Children.Add(title);
         ActionStyle(clearButton,SurfaceInk);clearButton.Margin=new Thickness(0,0,6,0);Grid.SetColumn(clearButton,1);titleRow.Children.Add(clearButton);
         clearButton.Click+=(_,_)=>RequestHistoryClear();

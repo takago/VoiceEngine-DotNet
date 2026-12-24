@@ -20,3 +20,12 @@ practice-test: sdk-check
 	"$(DOTNET)" run -c "$(CONFIGURATION)" --project tests/LanguagePracticeSmoke
 practice-log:
 	"$(ADB)" logcat -b crash -d -v threadtime
+
+# Public application name; keep existing paths/targets and Android ID compatible.
+.PHONY: trainer-apk install-trainer-apk trainer-settings trainer-tts-settings trainer-test trainer-log
+trainer-apk: practice-apk
+install-trainer-apk: install-practice-apk
+trainer-settings: practice-settings
+trainer-tts-settings: practice-tts-settings
+trainer-test: practice-test
+trainer-log: practice-log

@@ -26,6 +26,7 @@ public sealed class UChatEngine : IDisposable
     readonly Stopwatch clock=Stopwatch.StartNew();
     string responseId="", status="Disconnected", assistant="", transcript="";
     bool busy,started,disposed,micMuted,awaitingResponse,toolRunning,inputActive,suppressNextResponse;
+    bool inputResponsePending;
     int rounds,turn,captureEpoch;
     double deadline,inputDeadline;
     readonly PlaybackTimeline playback=new();
@@ -43,6 +44,16 @@ public sealed class UChatEngine : IDisposable
     public string AssistantText {get{lock(gate)return assistant;}}
     public string UserText {get{lock(gate)return transcript;}}
     public bool Busy {get{lock(gate)return busy||toolRunning||awaitingResponse;}}
+    /// <summary>Server VAD, transcription, or the following automatic response has not reached response.created.</summary>
+    public bool InputPending {get{lock(gate)return inputActive||inputResponsePending;}}
+    /// <summary>Atomically hold the mic only when no input, response or playback is active and the observed response has not changed.</summary>
+    public bool TryHoldMicrophoneWhenIdle(long epoch,string observedId)
+    {
+        lock(gate){var snapshot=observation.Snapshot;
+            if(!Connected||micMuted||busy||awaitingResponse||toolRunning||inputActive||inputResponsePending||PlaybackActive||snapshot.Epoch!=epoch||snapshot.ResponseId!=observedId)return false;
+            micMuted=true;DropMic();QueueEvent(new {type="input_audio_buffer.clear"});return true;
+        }
+    }
     public bool HalfDuplex=>settings.HalfDuplex;
     public bool MicMuted {get{lock(gate)return micMuted;}set{lock(gate){if(micMuted==value)return;micMuted=value;if(value){DropMic();if(Connected)QueueEvent(new {type="input_audio_buffer.clear"});}else{captureEpoch++;AudioProcessing.RequestCaptureReset();}}}}
     public long DroppedMicFrames {get{lock(gate)return outgoing.DroppedAudio;}}
@@ -132,7 +143,7 @@ public sealed class UChatEngine : IDisposable
             try{ws.Abort();}catch{}
             try{await Task.WhenAll(sender,receiver,watchdog).ConfigureAwait(false);}catch{await first.ConfigureAwait(false);}
         }catch(OperationCanceledException)when(disposed){}catch(Exception e){string detail=ConnectionFailure(e);lock(gate){if(!disposed)status=detail;}Console.Error.WriteLine("[Realtime] "+detail);ready.TrySetException(e);}
-        finally{life.Cancel();lock(gate){busy=awaitingResponse=toolRunning=inputActive=false;DropMic();outgoing.Clear();ClearPlayback();toolCancellation?.Cancel();if(!status.StartsWith("Connection:",StringComparison.Ordinal))status="Disconnected";DisposeWake();}ready.TrySetCanceled();}
+        finally{life.Cancel();lock(gate){busy=awaitingResponse=toolRunning=inputActive=inputResponsePending=false;DropMic();outgoing.Clear();ClearPlayback();toolCancellation?.Cancel();if(!status.StartsWith("Connection:",StringComparison.Ordinal))status="Disconnected";DisposeWake();}ready.TrySetCanceled();}
     }
     // Avoid printing arbitrary remote error strings or credentials. Local faults
     // carry a controlled message; remote close status is numeric only.
@@ -158,10 +169,10 @@ public sealed class UChatEngine : IDisposable
     {
         lock(gate){if(disposed||life.IsCancellationRequested)return;string type=Text(e,"type"),id=Text(e,"response_id");if(type=="session.updated"){status="Ready";ready.TrySetResult(true);return;}
             if(type=="error"){status="Realtime error";if(!Connected)throw new IOException("Realtime session rejected");if(touchRequest.Length>0&&e.TryGetProperty("error",out var err)&&(Text(err,"event_id")==touchRequest||Text(err,"event_id").Length==0)){touchRequest="";awaitingResponse=false;status="Touch speech rejected";}return;}
-            if(type=="input_audio_buffer.speech_started"){AudioProcessing.LogEvent("Gateway speech_started");if(!settings.HalfDuplex&&!settings.GatewayExtensions){CancelLocal();assistant="";}else observation.Boundary();responseAudio=!settings.TextOnlyOutput;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
-            if(type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){AudioProcessing.LogEvent(type=="input_audio_buffer.speech_stopped"?"Gateway speech_stopped":"Gateway input committed");inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
-            if(type=="input_audio_buffer.cleared"||type=="conversation.item.input_audio_transcription.failed"){inputActive=false;return;}
-            if(type=="conversation.item.input_audio_transcription.completed"){AudioProcessing.LogEvent("Gateway transcription completed");inputActive=false;string t=Text(e,"transcript");if(t.Trim().Length>0){if(settings.GatewayExtensions&&!settings.HalfDuplex&&(busy||toolRunning||PlaybackActive))CancelLocal();transcript=t;rounds=0;}return;}
+            if(type=="input_audio_buffer.speech_started"){AudioProcessing.LogEvent("Gateway speech_started");if(!settings.HalfDuplex&&!settings.GatewayExtensions){CancelLocal();assistant="";}else observation.Boundary();responseAudio=!settings.TextOnlyOutput;inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
+            if(type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){AudioProcessing.LogEvent(type=="input_audio_buffer.speech_stopped"?"Gateway speech_stopped":"Gateway input committed");inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
+            if(type=="input_audio_buffer.cleared"||type=="conversation.item.input_audio_transcription.failed"){inputActive=inputResponsePending=false;return;}
+            if(type=="conversation.item.input_audio_transcription.completed"){AudioProcessing.LogEvent("Gateway transcription completed");inputActive=false;string t=Text(e,"transcript");if(t.Trim().Length>0){if(settings.GatewayExtensions&&!settings.HalfDuplex&&(busy||toolRunning||PlaybackActive))CancelLocal();transcript=t;rounds=0;}else inputResponsePending=false;return;}
             if(type=="response.created"&&e.TryGetProperty("response",out var created)){
                 string incomingId=Text(created,"id"), marker=created.TryGetProperty("metadata",out var meta)&&meta.ValueKind==JsonValueKind.Object?Text(meta,"motionai_touch"):"";
                 // Gateways that omit response metadata use the existing single-response ordering.
@@ -171,7 +182,7 @@ public sealed class UChatEngine : IDisposable
                 // Interpreter owns external TTS. Hold capture from response creation through local playback.
                 // Do not send input_audio_buffer.clear here: the committed utterance must survive.
                 if(settings.TextOnlyOutput&&settings.HoldMicrophoneForTextResponse){micMuted=true;DropMic();}
-                responseId=incomingId;if(created.TryGetProperty("output_modalities",out var modalities)&&modalities.ValueKind==JsonValueKind.Array)responseAudio=modalities.EnumerateArray().Any(m=>m.ValueKind==JsonValueKind.String&&m.GetString()=="audio");busy=true;awaitingResponse=false;bool touch=touchRequest.Length>0;touchRequest="";touchResponse=touch?responseId:"";if(!touch)assistant="";status=touch?"Touch reaction":"Responding";deadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;if(suppressNextResponse){suppressNextResponse=false;ignored.Add(responseId);QueueEvent(new {type="response.cancel",response_id=responseId});}else if(!touch){observation.Begin(responseId);}return;}
+                inputResponsePending=false;responseId=incomingId;if(created.TryGetProperty("output_modalities",out var modalities)&&modalities.ValueKind==JsonValueKind.Array)responseAudio=modalities.EnumerateArray().Any(m=>m.ValueKind==JsonValueKind.String&&m.GetString()=="audio");busy=true;awaitingResponse=false;bool touch=touchRequest.Length>0;touchRequest="";touchResponse=touch?responseId:"";if(!touch)assistant="";status=touch?"Touch reaction":"Responding";deadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;if(suppressNextResponse){suppressNextResponse=false;ignored.Add(responseId);QueueEvent(new {type="response.cancel",response_id=responseId});}else if(!touch){observation.Begin(responseId);}return;}
             if(type=="response.done"&&e.TryGetProperty("response",out var response)){string rid=Text(response,"id");if(rid!=responseId){ignored.Remove(rid);return;}AudioProcessing.LogEvent("Gateway response.done: "+Text(response,"status"));busy=false;awaitingResponse=false;responseId="";status="Ready";if(rid.Length>0&&rid==touchResponse){touchResponse="";ignored.Remove(rid);return;}if(ignored.Remove(rid)||Text(response,"status")!="completed"){if(observation.ResponseId==rid)observation.Boundary();return;}if(observation.ResponseId==rid){observation.Complete();if(response.TryGetProperty("output",out var observedItems)&&observedItems.ValueKind==JsonValueKind.Array)foreach(var item in observedItems.EnumerateArray())observation.ObserveTool(item);}var calls=new List<JsonElement>();if(response.TryGetProperty("output",out var items)&&items.ValueKind==JsonValueKind.Array)foreach(var item in items.EnumerateArray()){string cid=Text(item,"call_id");if(Text(item,"type")=="function_call"&&Text(item,"status")=="completed"&&cid.Length>0&&seen.Add(cid))calls.Add(item.Clone());}if(seen.Count>4096||ignored.Count>4096)throw new IOException("Realtime ID history limit; reconnect");if(calls.Count>0){toolRunning=true;deadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;var c=CancellationTokenSource.CreateLinkedTokenSource(life.Token);toolCancellation?.Cancel();toolCancellation=c;int generation=turn;int round=++rounds;bool audio=responseAudio;_=Task.Run(()=>RunTools(calls,generation,round,audio,c));}return;}
             if(id.Length>0&&(ignored.Contains(id)||id!=responseId))return;
             // A valid event for the active response is progress, not inactivity.
@@ -198,5 +209,5 @@ public sealed class UChatEngine : IDisposable
             lock(gate){if(!life.IsCancellationRequested&&turn==generation&&!c.IsCancellationRequested&&ReferenceEquals(toolCancellation,c)&&round<=8){awaitingResponse=true;deadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;QueueEvent(new {type="response.create",response=new {output_modalities=new[]{audio?"audio":"text"}}});}}
         }catch(Exception){life.Cancel();}finally{lock(gate){if(ReferenceEquals(toolCancellation,c)){toolCancellation=null;toolRunning=false;}c.Dispose();}}
     }
-    public void Dispose(){lock(gate){if(disposed)return;disposed=true;busy=awaitingResponse=toolRunning=inputActive=false;life.Cancel();toolCancellation?.Cancel();DropMic();outgoing.Clear();ClearPlayback();ready.TrySetCanceled();status="Disconnected";if(!started)DisposeWake();}}
+    public void Dispose(){lock(gate){if(disposed)return;disposed=true;busy=awaitingResponse=toolRunning=inputActive=inputResponsePending=false;life.Cancel();toolCancellation?.Cancel();DropMic();outgoing.Clear();ClearPlayback();ready.TrySetCanceled();status="Disconnected";if(!started)DisposeWake();}}
 }

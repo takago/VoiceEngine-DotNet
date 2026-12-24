@@ -21,7 +21,7 @@ audit:
 clean: sdk-check
 	"$(DOTNET)" clean VoiceEngine-DotNet.slnx -c "$(CONFIGURATION)"
 help:
-	@echo 'make build | test | test-aec | test-audio-parity | stereokit | audit | pack | unity | unity-pack | unity-check | verify-dist | interpreter-apk | install-interpreter-apk | practice-apk | install-practice-apk'
+	@echo 'make build | test | test-aec | test-audio-parity | stereokit | audit | pack | unity | unity-pack | unity-check | verify-dist | interpreter-apk | install-interpreter-apk | trainer-apk | install-trainer-apk | trainer-test'
 
 .PHONY: unity unity-pack unity-check verify-dist
 unity: sdk-check
