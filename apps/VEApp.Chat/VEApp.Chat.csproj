@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><AssemblyName>VoiceEngine.Chat</AssemblyName><RootNamespace>VoiceEngine.Chat</RootNamespace><TargetFramework>net10.0-android</TargetFramework><SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <ApplicationId>jp.takago.voiceengine.chat.styled</ApplicationId><ApplicationTitle>VE App. Chat</ApplicationTitle><ApplicationVersion>11</ApplicationVersion><ApplicationDisplayVersion>0.3.3</ApplicationDisplayVersion><Version>0.3.3</Version><IsPackable>false</IsPackable><AndroidPackageFormats>apk</AndroidPackageFormats><AndroidUseAapt2>true</AndroidUseAapt2>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="Markdig" Version="0.41.3"/><PackageReference Include="Avalonia" Version="11.3.20"/><PackageReference Include="Avalonia.Android" Version="11.3.20"/><PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.20"/><ProjectReference Include="../../adapters/Android/VoiceEngine.Android.csproj"/></ItemGroup>
+  <PropertyGroup><EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk><AndroidEnableFastDeployment>false</AndroidEnableFastDeployment></PropertyGroup>
+  <PropertyGroup><DefineConstants>$(DefineConstants);VOICEENGINE_STYLED</DefineConstants></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../VEApp.BasicChat/MainActivity.cs" Link="MainActivity.cs" />
+    <Compile Include="../VEApp.BasicChat/ChatView.cs" Link="ChatView.cs" />
+    <Compile Include="../VEApp.BasicChat/ChatHistory.cs" Link="ChatHistory.cs" />
+    <Compile Include="../VEApp.BasicChat/ChatLocalSettings.cs" Link="ChatLocalSettings.cs" />
+  </ItemGroup>
+</Project>

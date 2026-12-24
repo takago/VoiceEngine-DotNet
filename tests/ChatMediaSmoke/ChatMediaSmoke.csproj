@@ -5,7 +5,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../apps/VoiceEngine.Chat/ExternalMediaAccess.cs" Link="ExternalMediaAccess.cs" />
-    <Compile Include="../../apps/VoiceEngine.BasicChat/ChatHistory.cs" Link="ChatHistory.cs" />
+    <Compile Include="../../apps/VEApp.Chat/ExternalMediaAccess.cs" Link="ExternalMediaAccess.cs" />
+    <Compile Include="../../apps/VEApp.BasicChat/ChatHistory.cs" Link="ChatHistory.cs" />
   </ItemGroup>
 </Project>

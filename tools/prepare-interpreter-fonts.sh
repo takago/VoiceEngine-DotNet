@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-fonts="$root/apps/KonnyakuTalk/Assets/Fonts"
+fonts="$root/apps/VEApp.KonnyakuTalk/Assets/Fonts"
 mkdir -p "$fonts"
 base='https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans'
 fetch() {

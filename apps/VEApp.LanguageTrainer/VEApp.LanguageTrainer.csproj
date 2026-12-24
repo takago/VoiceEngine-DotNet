@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><AssemblyName>VoiceEngine.LanguagePractice</AssemblyName><RootNamespace>VoiceEngine.LanguagePractice</RootNamespace><TargetFramework>net10.0-android</TargetFramework><SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <ApplicationId>jp.takago.voiceengine.languagepractice</ApplicationId><ApplicationTitle>VE App. LanguageTrainer</ApplicationTitle><ApplicationVersion>4</ApplicationVersion><ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion><Version>0.3.3</Version><IsPackable>false</IsPackable><AndroidPackageFormats>apk</AndroidPackageFormats><AndroidUseAapt2>true</AndroidUseAapt2>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="Avalonia" Version="11.3.20"/><PackageReference Include="Avalonia.Android" Version="11.3.20"/><PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.20"/><ProjectReference Include="../../adapters/Android/VoiceEngine.Android.csproj"/></ItemGroup>
+  <PropertyGroup><EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk><AndroidEnableFastDeployment>false</AndroidEnableFastDeployment></PropertyGroup>
+  <Target Name="RequireInterpreterFonts" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('Assets/Fonts/NotoSansCJKjp-Regular.otf') Or !Exists('Assets/Fonts/NotoSansCJKjp-Bold.otf') Or !Exists('Assets/Fonts/LICENSE.txt')" Text="Run make practice-fonts before building LanguageTrainer." />
+  </Target>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/Fonts/*.otf" />
+    <AvaloniaResource Include="Assets/Fonts/LICENSE.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../../shared/VoiceEngine.ConversationShared/TtsPair.cs" Link="Shared/TtsPair.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationShared/ConversationHistory.cs" Link="Shared/ConversationHistory.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationShared/InterpreterCaptureBuffer.cs" Link="Shared/InterpreterCaptureBuffer.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationShared/TranslationProtocol.cs" Link="Shared/TranslationProtocol.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationAndroid/ConversationSettings.cs" Link="Shared/ConversationSettings.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationUi/ConversationUi.cs" Link="Shared/ConversationUi.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationAndroid/ConversationAudioTest.cs" Link="Shared/ConversationAudioTest.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/VoiceEngine.Speech/VoiceEngine.Speech.csproj" />
+  </ItemGroup>
+</Project>

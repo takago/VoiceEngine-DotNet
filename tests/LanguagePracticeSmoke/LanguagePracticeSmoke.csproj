@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../apps/VoiceEngine.LanguagePractice/PracticeConversationController.cs" Link="PracticeConversationController.cs" />
-    <Compile Include="../../apps/VoiceEngine.LanguagePractice/PracticeSessionLog.cs" Link="PracticeSessionLog.cs" />
-    <Compile Include="../../apps/VoiceEngine.LanguagePractice/PracticeAssessment.cs" Link="PracticeAssessment.cs" />
-    <Compile Include="../../apps/VoiceEngine.LanguagePractice/PracticeProtocol.cs" Link="PracticeProtocol.cs" />
-    <Compile Include="../../apps/VoiceEngine.ConversationShared/TranslationProtocol.cs" Link="TranslationProtocol.cs" />
-    <Compile Include="../../apps/VoiceEngine.ConversationShared/ConversationHistory.cs" Link="ConversationHistory.cs" />
-    <Compile Include="../../apps/VoiceEngine.ConversationShared/InterpreterCaptureBuffer.cs" Link="InterpreterCaptureBuffer.cs" />
+    <Compile Include="../../apps/VEApp.LanguageTrainer/PracticeConversationController.cs" Link="PracticeConversationController.cs" />
+    <Compile Include="../../apps/VEApp.LanguageTrainer/PracticeSessionLog.cs" Link="PracticeSessionLog.cs" />
+    <Compile Include="../../apps/VEApp.LanguageTrainer/PracticeAssessment.cs" Link="PracticeAssessment.cs" />
+    <Compile Include="../../apps/VEApp.LanguageTrainer/PracticeProtocol.cs" Link="PracticeProtocol.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationShared/TranslationProtocol.cs" Link="TranslationProtocol.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationShared/ConversationHistory.cs" Link="ConversationHistory.cs" />
+    <Compile Include="../../shared/VoiceEngine.ConversationShared/InterpreterCaptureBuffer.cs" Link="InterpreterCaptureBuffer.cs" />
   </ItemGroup>
 </Project>

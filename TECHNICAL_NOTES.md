@@ -7,7 +7,7 @@
 - Linuxを主開発環境とする．.NET SDKはMicrosoft公式インストーラーによる `~/.dotnet/dotnet` を使用する．apt版SDKには依存しない．`global.json` のSDK条件を満たすこと．dev1のAndroidビルド成功時のユーザ環境は .NET SDK 10.0.405．
 - Android SDKは `~/Android/Sdk`，JDKは `~/Android/jdk` を既定とする．`make android-prepare` でAndroid workloadを準備する．PC版solutionにAndroidプロジェクトを含めない．
 - Coreは `netstandard2.1;net10.0` を維持し，Avalonia，PortAudio，Android，Unity，StereoKitに依存しない．既存C#名前空間も維持する．
-- Androidアダプターは `adapters/Android/AndroidAudio.cs`，会話・設定・状態管理は `apps/VoiceEngine.BasicChat/ChatView.cs`．BasicLayoutとStyledLayoutは別ファイルで，双方が同じ会話コードとActivityをコンパイルする．音声処理の二重実装を避ける．
+- Androidアダプターは `adapters/Android/AndroidAudio.cs`，会話・設定・状態管理は `apps/VEApp.BasicChat/ChatView.cs`．BasicLayoutとStyledLayoutは別ファイルで，双方が同じ会話コードとActivityをコンパイルする．音声処理の二重実装を避ける．
 - Basic ChatのIDは既存の `jp.takago.voiceengine.chat`（dev1からの更新用）．新UIのChatは `jp.takago.voiceengine.chat.styled`．同一端末に共存できる．署名鍵が同じなら `adb install -r` で既存データを維持する．新UIは別のアプリ専用設定を持つ．
 
 ## 2．Android開発で実際に遭遇した問題（2026-12-23）
@@ -237,3 +237,7 @@ dev1・dev2のリファクタリングを統合した．開発経緯の未検証
 - `UChatSettings.TranscriptionOnly` は実行時だけのオプトイン設定．`create_response=false` を指定し，`input_audio_buffer.committed` の `item_id` と完了イベントを照合する．コミット時にマイクを保持し，UIは原文を `TryTakeTranscription` で一度だけ取得する．既存の通常Realtime動作は変更しない．
 - 会話文だけを生成し，TTSを開始してから翻訳の補助要求を順番に実行する．添削はカードの評価ボタンから独立して実行する．セッション終了時はローリング履歴とは別のセッション記録を区間分割して評価する．各カードのIDに対して `Enrich` で更新し，削除・消去済みのカードは復活させない．
 - 新規会話生成で古い自動翻訳をキャンセルする．明示的な再取得は別の単一ジョブで管理し，停止・消去でキャンセルする．部分的な未取得は許容し，カードから再取得できる．Gatewayが自動応答を停止できない場合は切断する．実機と稼働Gatewayで確認が必要．
+
+## v0.3.3 — リポジトリ構成の整理
+
+実行可能な5アプリを `apps/VEApp.*` に配置し，通訳・語学練習の既存共通ソースを `shared/VoiceEngine.Conversation*` に移動した．共通ソースは従来どおりリンクコンパイルし，独立したライブラリは追加しない．既存アセンブリ名とRootNamespaceを明示し，AvaloniaのフォントURI，Android ID，設定ファイル名，公開APIを維持する．DSP，会話制御，UI動作の変更は行わない．詳細は [リポジトリ構成と移行](docs/REPOSITORY_LAYOUT.ja.md) を参照．

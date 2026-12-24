@@ -21,9 +21,18 @@ VE stands for VoiceEngine. Each application can be used independently.
 | VE App. Chat | Android voice chat with Markdown | `make apk` |
 | VE App. BasicChat | Minimal Android voice chat sample | `make basic-apk` |
 | VE App. KonnyakuTalk | Android Japanese/English interpreter | [Setup (Japanese)](docs/KONNYAKUTALK.ja.md) |
-| VE App. LanguageTrainer | Android AI language training with on-demand feedback, end-of-session review and listening-only mode | [Setup (Japanese)](docs/LANGUAGE_PRACTICE.ja.md) |
+| VE App. LanguageTrainer | Android AI language training with on-demand feedback, end-of-session review and listening-only mode | [Setup (Japanese)](docs/LANGUAGE_TRAINER.ja.md) |
 
 LanguageTrainer initiates conversation with questions and offers hints or new topics during silence. Language level, idle delay and reasoning effort are configurable.
+
+## Repository layout
+
+- `apps/VEApp.*` — executable apps; folder and project names match.
+- `shared/VoiceEngine.Conversation*` — app-only shared source, linked at compile time (not separate packages).
+- `src/` and `adapters/` — reusable libraries and platform adapters.
+- `tests/`, `tools/`, `mk/`, `docs/` — tests, build tooling and documentation.
+
+Existing assembly names, namespaces, Android application IDs, settings files and make targets are retained. See [repository layout and migration](docs/REPOSITORY_LAYOUT.md).
 
 ## Quick start
 
@@ -31,7 +40,7 @@ Launch Tester on Debian/Ubuntu-based Linux:
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.3.2 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.3.3 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -83,7 +92,7 @@ Supply time-aligned playback reference history for each 10 ms frame in real use.
 Package Manager → Add package from git URL:
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.2
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.3
 ```
 
 [Minimal MonoBehaviour and settings](docs/QUICKSTART.md#unity) · [StereoKit](docs/QUICKSTART.md#stereokit). Do not combine with older MotionAI UPM packages embedding VoiceEngine.

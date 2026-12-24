@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.3
+
+- Align executable app directories and project filenames with VEApp.* names. Move shared app sources to shared/.
+- Preserve assembly names, root namespaces, Android IDs, resource URIs, settings and existing make targets.
+- Update build references, packaging versions, docs and structural audits. No audio or conversation algorithm changes.
+
 ## v0.3.2
 
 - LanguageTrainer: separate session setup, on-demand card assessment with three ratings and end-of-session review, and listening-only display with individual reveals.

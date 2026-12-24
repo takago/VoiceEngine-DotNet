@@ -21,9 +21,18 @@ VEはVoiceEngineの略です．アプリは独立して利用できます．
 | VE App. Chat | Androidでの音声対話・Markdown表示 | `make apk` |
 | VE App. BasicChat | Androidでの最小構成サンプル | `make basic-apk` |
 | VE App. KonnyakuTalk | Androidでの日英双方向通訳 | [導入・設定](docs/KONNYAKUTALK.ja.md) |
-| VE App. LanguageTrainer | AndroidでのAI外国語会話練習（任意の個別評価・終了時の総合評価・文字なしリスニング） | [導入・設定](docs/LANGUAGE_PRACTICE.ja.md) |
+| VE App. LanguageTrainer | AndroidでのAI外国語会話練習（任意の個別評価・終了時の総合評価・文字なしリスニング） | [導入・設定](docs/LANGUAGE_TRAINER.ja.md) |
 
 LanguageTrainerではAIが質問を始め，回答に困ったときはヒントや新しい話題を提供します．言語レベル，回答待ち時間，Reasoning effortを設定できます．
+
+## リポジトリ構成
+
+- `apps/VEApp.*` — 実行可能なアプリ．フォルダ名とプロジェクト名を統一．
+- `shared/VoiceEngine.Conversation*` — アプリ間の共通ソース（コンパイル時にリンクし，独立パッケージにはしない）．
+- `src/`・`adapters/` — 再利用可能なライブラリとプラットフォームアダプター．
+- `tests/`・`tools/`・`mk/`・`docs/` — 試験，ビルドツール，資料．
+
+既存のアセンブリ名，名前空間，Android ID，設定ファイル，makeターゲットは維持します．詳細は [構成と移行](docs/REPOSITORY_LAYOUT.ja.md) を参照してください．
 
 ## すぐに試す
 
@@ -31,7 +40,7 @@ Linux（Debian/Ubuntu系）でTesterを起動：
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.3.2 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.3.3 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -83,7 +92,7 @@ aec.Process(reference, mic, output);
 Package Manager → Add package from git URL：
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.2
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.3
 ```
 
 [最小MonoBehaviour・設定例](docs/QUICKSTART.ja.md#unity) · [StereoKit](docs/QUICKSTART.ja.md#stereokit)．VoiceEngineを同梱した旧MotionAI UPMと同時に導入しないでください．

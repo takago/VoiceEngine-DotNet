@@ -1,9 +1,9 @@
 <Solution>
   <Project Path="src/VoiceEngine.Core/VoiceEngine.Core.csproj" />
   <Project Path="adapters/Android/VoiceEngine.Android.csproj" />
-  <Project Path="apps/VoiceEngine.BasicChat/VoiceEngine.BasicChat.csproj" />
-  <Project Path="apps/VoiceEngine.Chat/VoiceEngine.Chat.csproj" />
-  <Project Path="apps/KonnyakuTalk/KonnyakuTalk.csproj" />
-  <Project Path="apps/VoiceEngine.LanguagePractice/VoiceEngine.LanguagePractice.csproj" />
+  <Project Path="apps/VEApp.BasicChat/VEApp.BasicChat.csproj" />
+  <Project Path="apps/VEApp.Chat/VEApp.Chat.csproj" />
+  <Project Path="apps/VEApp.KonnyakuTalk/VEApp.KonnyakuTalk.csproj" />
+  <Project Path="apps/VEApp.LanguageTrainer/VEApp.LanguageTrainer.csproj" />
   <Project Path="src/VoiceEngine.Speech/VoiceEngine.Speech.csproj" />
 </Solution>

@@ -1,6 +1,6 @@
-INTERPRETER_ANDROID := apps/KonnyakuTalk/KonnyakuTalk.csproj
+INTERPRETER_ANDROID := apps/VEApp.KonnyakuTalk/VEApp.KonnyakuTalk.csproj
 INTERPRETER_ID := jp.takago.voiceengine.interpreter
-INTERPRETER_APK := apps/KonnyakuTalk/bin/Debug/net10.0-android/$(INTERPRETER_ID)-Signed.apk
+INTERPRETER_APK := apps/VEApp.KonnyakuTalk/bin/Debug/net10.0-android/$(INTERPRETER_ID)-Signed.apk
 .PHONY: interpreter-apk install-interpreter-apk interpreter-settings interpreter-tts-settings interpreter-test interpreter-log
 interpreter-apk: sdk-check
 	@test -d "$(ANDROID_SDK)" && test -d "$(JAVA_SDK)" || { echo 'Android SDK/JDK not found' >&2; exit 1; }

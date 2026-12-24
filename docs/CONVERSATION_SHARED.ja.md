@@ -9,11 +9,11 @@
 | `src/VoiceEngine.Speech/SpeechHttp.cs` | HTTP クライアント・通信エラーの説明（会話生成でも利用） |
 | `src/VoiceEngine.Speech/PcmWave.cs` | PCM16 WAV の変換（翻訳プロトコルから分離） |
 | `src/VoiceEngine.Speech/TtsAudioDecoder.cs` / `TtsLevel.cs` | MP3/WAV デコード・音量補正 |
-| `apps/VoiceEngine.ConversationShared` | 履歴のデータ構造・集約，翻訳プロトコル，マイク保留，日英音声設定の組 |
-| `apps/VoiceEngine.ConversationUi` | 汎用の設定欄，音量ボタン，フォールド等（Avalonia） |
-| `apps/VoiceEngine.ConversationAndroid` | Android の設定ファイル保存，試聴用 MediaPlayer |
-| `apps/KonnyakuTalk/InterpreterCards.cs` | 対面通訳固有のカード表示 |
-| `apps/VoiceEngine.LanguagePractice/PracticeCards.cs` | 会話練習固有のカード表示・添削 |
+| `shared/VoiceEngine.ConversationShared` | 履歴のデータ構造・集約，翻訳プロトコル，マイク保留，日英音声設定の組 |
+| `shared/VoiceEngine.ConversationUi` | 汎用の設定欄，音量ボタン，フォールド等（Avalonia） |
+| `shared/VoiceEngine.ConversationAndroid` | Android の設定ファイル保存，試聴用 MediaPlayer |
+| `apps/VEApp.KonnyakuTalk/InterpreterCards.cs` | 対面通訳固有のカード表示 |
+| `apps/VEApp.LanguageTrainer/PracticeCards.cs` | 会話練習固有のカード表示・添削 |
 
 アプリ用の共通ファイルは引き続き各アプリへリンクしてコンパイルします．会話カードは各アプリ固有の責務なので，意図的に類似コードを残し，独立して変更できます．対面レイアウト，話者判定，マイク保留・再送と，会話生成・添削・半二重制御は従来どおり分離しています．
 

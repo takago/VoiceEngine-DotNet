@@ -1,10 +1,10 @@
-TESTER := apps/VoiceEngine.Tester/VoiceEngine.Tester.csproj
-CHAT_ANDROID := apps/VoiceEngine.Chat/VoiceEngine.Chat.csproj
-BASIC_ANDROID := apps/VoiceEngine.BasicChat/VoiceEngine.BasicChat.csproj
+TESTER := apps/VEApp.Tester/VEApp.Tester.csproj
+CHAT_ANDROID := apps/VEApp.Chat/VEApp.Chat.csproj
+BASIC_ANDROID := apps/VEApp.BasicChat/VEApp.BasicChat.csproj
 CHAT_ID := jp.takago.voiceengine.chat.styled
 BASIC_ID := jp.takago.voiceengine.chat
-CHAT_APK := apps/VoiceEngine.Chat/bin/Debug/net10.0-android/$(CHAT_ID)-Signed.apk
-BASIC_APK := apps/VoiceEngine.BasicChat/bin/Debug/net10.0-android/$(BASIC_ID)-Signed.apk
+CHAT_APK := apps/VEApp.Chat/bin/Debug/net10.0-android/$(CHAT_ID)-Signed.apk
+BASIC_APK := apps/VEApp.BasicChat/bin/Debug/net10.0-android/$(BASIC_ID)-Signed.apk
 ADB = $(ANDROID_SDK)/platform-tools/adb
 ANDROID_SDK ?= $(HOME)/Android/Sdk
 JAVA_SDK ?= $(HOME)/Android/jdk
