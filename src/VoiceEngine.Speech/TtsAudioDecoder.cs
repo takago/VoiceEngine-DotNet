@@ -1,17 +1,17 @@
 using System.Buffers.Binary;
 using NLayer;
 
-namespace VoiceEngine.KonnyakuTalk;
+namespace VoiceEngine.Speech;
 
 // The external TTS may ignore response_format; detect the actual payload.
-internal static class TtsAudioDecoder
+public static class TtsAudioDecoder
 {
-    internal sealed record Result(byte[] Pcm,string Format,int SampleRate,int Channels);
-    internal static Result Decode(byte[] bytes,CancellationToken ct=default)
+    public sealed record Result(byte[] Pcm,string Format,int SampleRate,int Channels);
+    public static Result Decode(byte[] bytes,CancellationToken ct=default)
     {
         ct.ThrowIfCancellationRequested();
         if(bytes.Length>=12&&bytes.AsSpan(0,4).SequenceEqual("RIFF"u8)&&bytes.AsSpan(8,4).SequenceEqual("WAVE"u8))
-            return new(TranslationProtocol.WavToPcm24(bytes),"WAV (PCM16)",0,0);
+            return new(PcmWave.WavToPcm24(bytes),"WAV (PCM16)",0,0);
         bool mp3=bytes.Length>=4&&(bytes.AsSpan(0,3).SequenceEqual("ID3"u8)||(bytes[0]==0xff&&(bytes[1]&0xe0)==0xe0));
         if(!mp3)throw new FormatException("MP3またはRIFF WAVではありません．");
         using var stream=new MemoryStream(bytes,false);

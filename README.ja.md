@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-[English](README.md) | [Release v0.3.0](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.0) | [MIT License](LICENSE)
+[English](README.md) | [Release v0.3.1](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.1) | [MIT License](LICENSE)
 
 **C#アプリケーションにAIとのリアルタイム音声対話を組み込むためのライブラリです．**
 
@@ -11,9 +11,9 @@
 - 音声・テキストによるAIとの対話，応答の中断，関数呼び出し．
 - 24kHzモノラル音声処理，AEC，近端VAD，同時発話検出（DTD），冒頭復元，送信保護．
 - デバイス別の音声自動調整・プロファイル管理，4波形の監視，診断録音・再現試験．
-- Unity・StereoKitへの組み込み，デスクトップでの動作確認，Android用チャットアプリ，日英双方向通訳アプリKonnyakuTalk．
+- Unity・StereoKitへの組み込み，デスクトップでの動作確認，Android用チャットアプリ，日英双方向通訳アプリKonnyakuTalk，外国語会話練習サンプルLanguagePractice．
 
-VoiceEngineはクライアント側の音声処理と通信を担当します．音声認識・LLM・音声合成は接続先のRealtimeサーバが担当します．OpenAI-Compat-Gatewayが主な接続対象です．サーバやモデルは同梱しません．
+VoiceEngineはクライアント側の音声処理と通信を担当します．音声認識・LLMは接続先サーバが担当します．通訳・会話練習では独立した音声合成APIも使用します．OpenAI-Compat-Gatewayが主な接続対象です．サーバやモデルは同梱しません．
 
 ## すぐに使う
 
@@ -25,6 +25,7 @@ VoiceEngineはクライアント側の音声処理と通信を担当します．
 | .NETアプリに組み込む | VoiceEngine.Core | [NuGetとAPI利用例](#dotnet) |
 | Androidで会話する | Chat / Basic Chat | [Androidの起動手順](#android) |
 | 日英の対面通訳 | KonnyakuTalk | [導入・診断手順](docs/KONNYAKUTALK.ja.md) |
+| 外国語の会話練習 | LanguagePractice | [導入・設定](docs/LANGUAGE_PRACTICE.ja.md) |
 
 <a id="desktop"></a>
 
@@ -34,7 +35,7 @@ VoiceEngineはクライアント側の音声処理と通信を担当します．
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.3.0 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.3.1 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -53,10 +54,10 @@ make run
 Unity 6000以降の Package Manager → **Add package from git URL** に以下を入力します．
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.0
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.1
 ```
 
-[Release](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.0) の `jp.takago.voiceengine-0.3.0.tgz` を **Add package from tarball** で追加することもできます．
+[Release](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.1) の `jp.takago.voiceengine-0.3.1.tgz` を **Add package from tarball** で追加することもできます．
 
 専用の `AudioSource` を用意し，`UChatEngine` と `UnityUChatAudio` を生成します．
 
@@ -78,7 +79,7 @@ await chat.ConnectAsync();
 
 ### 3. .NETに組み込む
 
-[Release v0.3.0](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.0) の `VoiceEngine.Core.0.3.0.nupkg` を利用します．StereoKitでは `VoiceEngine.StereoKit.0.3.0.nupkg` も使用します．NuGet.orgへの公開は行っていません．[取得・参照のコマンド](docs/QUICKSTART.ja.md#net-nuget)を参照してください．
+[Release v0.3.1](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.1) の `VoiceEngine.Core.0.3.1.nupkg` を利用します．StereoKitでは `VoiceEngine.StereoKit.0.3.1.nupkg` も使用します．NuGet.orgへの公開は行っていません．[取得・参照のコマンド](docs/QUICKSTART.ja.md#net-nuget)を参照してください．
 
 AECだけを利用する場合（マイク・ネット接続不要の最小動作例）：
 
@@ -111,7 +112,7 @@ Basic Chatは `make basic-apk` と `make install-basic-apk` を使用します�
 
 ### 5. KonnyakuTalk（Android・試験版）
 
-スマートフォン1台による日英双方向通訳．Realtime APIの音声入力・テキスト出力と，言語別のIrodori・Kokoro TTSを利用します．
+スマートフォン1台による日英双方向通訳．Realtime APIの音声入力・テキスト出力と，日英それぞれに設定可能な音声合成APIを利用します（既定はMP3）．
 
 ```bash
 make android-prepare
@@ -123,6 +124,18 @@ make konnyaku-tts-settings
 ```
 
 詳しくは[KonnyakuTalkの導入・診断](docs/KONNYAKUTALK.ja.md)を参照してください．TTSストリーミングと再生中の音声入力保留は試験的で，既定ではOFFです．
+
+### 6. LanguagePractice（Android・会話練習サンプル）
+
+```bash
+make practice-apk
+make install-practice-apk
+make practice-settings
+make practice-tts-settings
+```
+
+KonnyakuTalkとは別にインストールできます．会話用LLM・練習言語・レベル・役割をアプリの設定で指定してください．[導入・設定](docs/LANGUAGE_PRACTICE.ja.md)
+
 
 ## 音声処理の構成と対応状況
 
@@ -140,9 +153,9 @@ flowchart LR
 | Core | ホストが供給 | Pure C# AEC（netstandard2.1 / net10.0） |
 | Avalonia Tester | PortAudio | Pure C# AEC |
 | Unity / StereoKit | 各エンジンの音声API | Pure C# AEC |
-| Android Chat / Basic Chat / KonnyakuTalk | Android AudioRecord / AudioTrack | Android標準AEC（利用可能な端末），または半二重・生の全二重 |
+| Android Chat / Basic Chat / KonnyakuTalk / LanguagePractice | Android AudioRecord / AudioTrack | Android標準AEC（利用可能な端末），または半二重・生の全二重 |
 
-v0.3.0は開発プレリリースです．全二重・ダブルトークは試験的で，実機や音響環境によって性能が異なります．AndroidにはPure C# AECを組み込んでいません．Unity Editor単体，Quest/IL2CPP，Windows，OpenAI直接接続の動作検証は未完了です．汎用の環境雑音除去も未実装です．
+v0.3.1は開発プレリリースです．全二重・ダブルトークは試験的で，実機や音響環境によって性能が異なります．AndroidにはPure C# AECを組み込んでいません．Unity Editor単体，Quest/IL2CPP，Windows，OpenAI直接接続の動作検証は未完了です．汎用の環境雑音除去も未実装です．
 
 ## 開発者向け資料
 

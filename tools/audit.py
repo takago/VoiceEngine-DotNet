@@ -22,7 +22,7 @@ for p in files('*.csproj'):
         need(not list(tree.iter('ProjectReference')),str(p)+' is not standalone')
         need(all(x.get('Include')=='System.Text.Json' for x in tree.iter('PackageReference')),str(p)+' has extra dependency')
     if 'tests' not in p.relative_to(root).parts:
-        need(tree.findtext('.//Version')=='0.3.0',str(p)+' version mismatch')
+        need(tree.findtext('.//Version')=='0.3.1',str(p)+' version mismatch')
 solution=ET.parse(root/'VoiceEngine-DotNet.slnx')
 android_solution=ET.parse(root/'VoiceEngine-Android.slnx')
 desktop_projects={(root/x.get('Path')).resolve() for x in solution.iter('Project')}
@@ -35,8 +35,31 @@ for name in ('AecCalibration.cs',):need(not list(root.rglob(name)),'Retired code
 print('VoiceEngine standalone project references, portable DSP, package version and solution: PASS')
 import json
 package=json.loads((root/'adapters/Unity/package.json').read_text())
-need(package['name']=='jp.takago.voiceengine' and package['version']=='0.3.0' and not package['dependencies'],'Standalone Unity package identity/dependencies')
+need(package['name']=='jp.takago.voiceengine' and package['version']=='0.3.1' and not package['dependencies'],'Standalone Unity package identity/dependencies')
 asm=json.loads((root/'adapters/Unity/Runtime/VoiceEngine.Runtime.asmdef').read_text())
 need(asm['name']=='VoiceEngine.Runtime' and not asm['references'] and set(asm['precompiledReferences'])=={'VoiceEngine.Core.dll','System.Text.Json.dll'},'Standalone Unity assembly boundary')
 need('VoiceEngine.Core' in {x.get('fullname') for x in ET.parse(root/'adapters/Unity/Runtime/link.xml').iter('assembly')},'Missing core linker preservation')
 print('Standalone Unity package template and assembly boundary: PASS')
+
+# Optional speech layer must be usable without either Android app or a UI toolkit.
+speech=root/'src/VoiceEngine.Speech'
+speech_project=(speech/'VoiceEngine.Speech.csproj').resolve()
+speech_tree=ET.parse(speech_project)
+need(speech_tree.findtext('.//TargetFramework')=='net10.0','Speech must use the portable .NET target')
+need(not list(speech_tree.iter('ProjectReference')),'Speech must not reference apps or adapters')
+need({x.get('Include') for x in speech_tree.iter('PackageReference')}=={'NLayer'},'Unexpected Speech dependency')
+for p in speech.glob('*.cs'):
+    need(not re.search(r'\b(?:Avalonia|Android|UnityEngine|StereoKit|ConversationShared|ConversationUi|ConversationAndroid|TranslationProtocol|KonnyakuTalk|LanguagePractice)\b',p.read_text()),str(p)+' references UI/platform/app types')
+for p in files('*.csproj'):
+    refs={(p.parent/x.get('Include')).resolve() for x in ET.parse(p).iter('ProjectReference')}
+    expected=p.parent.name in {'KonnyakuTalk','VoiceEngine.LanguagePractice','InterpreterSmoke'}
+    need((speech_project in refs)==expected,str(p)+' unexpected Speech reference')
+    if p.resolve()!=speech_project:
+        need(not any(x.get('Include')=='NLayer' for x in ET.parse(p).iter('PackageReference')),str(p)+' directly references NLayer')
+for name,card in [('KonnyakuTalk','InterpreterCards'),('VoiceEngine.LanguagePractice','PracticeCards')]:
+    p=root/'apps'/name/(card+'.cs')
+    need(p.is_file() and 'BuildHistoryCard' in p.read_text(),str(p)+' missing local card UI')
+for p in (root/'apps/VoiceEngine.ConversationShared').glob('*.cs'):
+    need(not re.search(r'\b(?:Avalonia|Android\.Media|Android\.App)\b',p.read_text()),str(p)+' contains UI/platform code')
+need('BuildHistoryCard' not in (root/'apps/VoiceEngine.ConversationUi/ConversationUi.cs').read_text(),'Shared UI contains application-specific cards')
+print('Speech and sample UI dependency boundaries: PASS')

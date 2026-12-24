@@ -37,7 +37,7 @@ def meta(p,package):
 def validate(package):
     manifest=json.loads((package/'Runtime/Plugins/VoiceEngine/manifest.json').read_text())
     info=json.loads((package/'package.json').read_text())
-    need(info['name']=='jp.takago.voiceengine' and info['version']=='0.3.0','Invalid UPM identity')
+    need(info['name']=='jp.takago.voiceengine' and info['version']=='0.3.1','Invalid UPM identity')
     plugins=package/'Runtime/Plugins/VoiceEngine'
     need(set(manifest['dlls'])=={p.name for p in plugins.glob('*.dll')},'DLL manifest mismatch')
     need('VoiceEngine.Core.dll' in manifest['dlls'] and 'System.Text.Json.dll' in manifest['dlls'],'Missing core/JSON runtime')
@@ -86,7 +86,7 @@ def generate(pack=False):
     # Ensure provenance refers to committed source, not a dirty tree.
     need(not subprocess.check_output(['git','-C',str(ROOT),'status','--porcelain','--untracked-files=normal'],text=True).strip(),'Commit tracked source before packaging')
     commit=subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip()
-    DIST.mkdir(exist_ok=True);final=DIST/'Unity';tar=DIST/'jp.takago.voiceengine-0.3.0.tgz'
+    DIST.mkdir(exist_ok=True);final=DIST/'Unity';tar=DIST/'jp.takago.voiceengine-0.3.1.tgz'
     need(not final.exists() or (final/'Runtime/Plugins/VoiceEngine/manifest.json').is_file(),'Refusing to replace unrecognized dist/Unity')
     with tempfile.TemporaryDirectory(prefix='.unity-',dir=DIST) as temp:
         tmp=Path(temp);out=tmp/'managed';pkg=tmp/'package';backup=tmp/'previous'

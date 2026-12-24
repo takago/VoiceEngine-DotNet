@@ -11,4 +11,6 @@
   <Project Path="tests/ChatMediaSmoke/ChatMediaSmoke.csproj" />
   <Project Path="tests/ReplaySmoke/ReplaySmoke.csproj" />
   <Project Path="tests/InterpreterSmoke/InterpreterSmoke.csproj" />
+  <Project Path="tests/LanguagePracticeSmoke/LanguagePracticeSmoke.csproj" />
+  <Project Path="src/VoiceEngine.Speech/VoiceEngine.Speech.csproj" />
 </Solution>

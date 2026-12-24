@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.3.1</Version>
+    <IsPackable>false</IsPackable>
+    <Description>Optional managed HTTP speech synthesis and PCM audio conversion.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NLayer" Version="3.1.1" />
+  </ItemGroup>
+</Project>

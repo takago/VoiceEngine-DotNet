@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-namespace VoiceEngine.KonnyakuTalk;
+namespace VoiceEngine.Speech;
 public static class TtsLevel
 {
     public sealed record Result(byte[] Pcm,double BeforeRms,double AfterRms,double Gain,double Peak);

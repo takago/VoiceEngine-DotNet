@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-[日本語](README.ja.md) | [Release v0.3.0](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.0) | [MIT License](LICENSE)
+[日本語](README.ja.md) | [Release v0.3.1](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.1) | [MIT License](LICENSE)
 
 **A C# library for adding realtime AI voice conversation to applications.**
 
@@ -11,9 +11,9 @@ Stream microphone input and AI speech over a Realtime API. Managed acoustic echo
 - Voice and text conversation, response cancellation and function calling.
 - 24 kHz mono audio processing, managed AEC, near-end VAD, double-talk detection (DTD), onset recovery and send protection.
 - Device-specific audio calibration and profiles, four-waveform monitoring, diagnostic recording and replay.
-- Unity and StereoKit adapters, a desktop Tester, two Android chat applications, and KonnyakuTalk, a bidirectional voice interpreter.
+- Unity and StereoKit adapters, a desktop Tester, two Android chat applications, KonnyakuTalk (bidirectional voice interpreter), and LanguagePractice (language conversation practice).
 
-VoiceEngine handles client-side audio and transport. Speech recognition, the language model and speech synthesis run on the Realtime server; no server or models are included. OpenAI-Compat-Gateway is the primary integration target.
+VoiceEngine handles client-side audio and transport. Speech recognition and model inference run on the configured servers. The interpreter and language practice samples use separate configurable speech synthesis endpoints; no server or models are included. OpenAI-Compat-Gateway is the primary integration target.
 
 ## Get started
 
@@ -25,6 +25,7 @@ VoiceEngine handles client-side audio and transport. Speech recognition, the lan
 | Integrate with .NET | VoiceEngine.Core | [NuGet and API](#dotnet) |
 | Chat on Android | Chat / Basic Chat | [Android build](#android) |
 | Interpret Japanese and English | KonnyakuTalk | [Setup and diagnostics](docs/KONNYAKUTALK.ja.md) |
+| Practice speaking a foreign language | LanguagePractice | [Setup guide (Japanese)](docs/LANGUAGE_PRACTICE.ja.md) |
 
 <a id="desktop"></a>
 
@@ -34,7 +35,7 @@ Requires the .NET 10 SDK, Git, make, Python 3 and PortAudio. On Debian/Ubuntu-ba
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.3.0 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.3.1 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -53,10 +54,10 @@ For speaker-based interruption, select `aecFullDuplex`, copy [audio-setup-tts.ex
 In Unity 6000 or newer, open Package Manager → **Add package from git URL**:
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.0
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.1
 ```
 
-Alternatively, use **Add package from tarball** with `jp.takago.voiceengine-0.3.0.tgz` from the [release](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.0).
+Alternatively, use **Add package from tarball** with `jp.takago.voiceengine-0.3.1.tgz` from the [release](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.1).
 
 Create a dedicated `AudioSource`, a `UChatEngine` and its Unity audio adapter:
 
@@ -78,7 +79,7 @@ See the [minimal MonoBehaviour and configuration steps](docs/QUICKSTART.md#unity
 
 ### 3. Integrate with .NET
 
-Download `VoiceEngine.Core.0.3.0.nupkg` from [Release v0.3.0](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.0). StereoKit also uses `VoiceEngine.StereoKit.0.3.0.nupkg`. These packages are not published on NuGet.org. Follow the [download and reference commands](docs/QUICKSTART.md#net-nuget).
+Download `VoiceEngine.Core.0.3.1.nupkg` from [Release v0.3.1](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.3.1). StereoKit also uses `VoiceEngine.StereoKit.0.3.1.nupkg`. These packages are not published on NuGet.org. Follow the [download and reference commands](docs/QUICKSTART.md#net-nuget).
 
 Minimal offline AEC example (no microphone, keys or network):
 
@@ -111,7 +112,7 @@ For Basic Chat, use `make basic-apk` and `make install-basic-apk`. The default S
 
 ### 5. KonnyakuTalk (Android, experimental)
 
-Face-to-face Japanese/English interpretation on one phone. Uses Realtime audio input / text output and separate Irodori and Kokoro TTS endpoints. Native Android AEC is used where available.
+Face-to-face Japanese/English interpretation on one phone. Uses Realtime audio input / text output and configurable Japanese and English speech synthesis endpoints (MP3 by default). Native Android AEC is used where available.
 
 ```bash
 make android-prepare
@@ -123,6 +124,18 @@ make konnyaku-tts-settings
 ```
 
 See the [setup guide](docs/KONNYAKUTALK.ja.md). TTS streaming and capture during playback are experimental and disabled by default.
+
+### 6. LanguagePractice (Android, experimental)
+
+```bash
+make practice-apk
+make install-practice-apk
+make practice-settings
+make practice-tts-settings
+```
+
+Install separately from KonnyakuTalk. Configure the dialogue LLM, target language, level and scenario in the app. See the [setup guide (Japanese)](docs/LANGUAGE_PRACTICE.ja.md).
+
 
 ## Architecture and platform support
 
@@ -140,9 +153,9 @@ flowchart LR
 | Core | Host-provided | Managed C# AEC (netstandard2.1 / net10.0) |
 | Avalonia Tester | PortAudio | Managed C# AEC |
 | Unity / StereoKit | Engine audio APIs | Managed C# AEC |
-| Android Chat / Basic Chat / KonnyakuTalk | Android AudioRecord / AudioTrack | Native Android AEC where available; half duplex or raw full duplex also supported |
+| Android Chat / Basic Chat / KonnyakuTalk / LanguagePractice | Android AudioRecord / AudioTrack | Native Android AEC where available; half duplex or raw full duplex also supported |
 
-v0.3.0 is a development prerelease. Full duplex and double talk are experimental; performance depends on devices and acoustic conditions. The Android apps do not use the managed AEC. Standalone Unity Editor, Quest/IL2CPP, Windows and direct OpenAI interoperability require further verification. General environmental noise suppression is not implemented.
+v0.3.1 is a development prerelease. Full duplex and double talk are experimental; performance depends on devices and acoustic conditions. The Android apps do not use the managed AEC. Standalone Unity Editor, Quest/IL2CPP, Windows and direct OpenAI interoperability require further verification. General environmental noise suppression is not implemented.
 
 ## Developer resources
 

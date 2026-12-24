@@ -1,4 +1,4 @@
-namespace VoiceEngine.KonnyakuTalk;
+namespace VoiceEngine.ConversationShared;
 
 /// <summary>Bounded FIFO of AEC-processed microphone PCM. One producer, UI changes playback phase.</summary>
 public sealed class InterpreterCaptureBuffer
@@ -7,7 +7,7 @@ public sealed class InterpreterCaptureBuffer
     readonly Queue<byte[]> frames = new();
     readonly int capacity;
     readonly bool captureWhilePlaying;
-    bool playing;
+    bool playing,userMuted;
     long dropped;
     public InterpreterCaptureBuffer(bool captureWhilePlaying, int capacity=1000)
     {
@@ -21,9 +21,10 @@ public sealed class InterpreterCaptureBuffer
         if(frames.Count==capacity){frames.Dequeue();dropped++;}
         frames.Enqueue((byte[])frame.Clone());
     }
-    public void SetPlaying(bool value)
+    public void SetPlaying(bool value,bool discardPending=false)
     {
         lock(gate){
+            if(discardPending){dropped+=frames.Count;frames.Clear();}
             if(playing==value)return;
             playing=value;
             // Preserve a boundary across an intentionally skipped playback interval.
@@ -32,10 +33,15 @@ public sealed class InterpreterCaptureBuffer
             }
         }
     }
+    public void SetUserMuted(bool value,Action updateTransport)
+    {
+        lock(gate){userMuted=value;if(value)frames.Clear();updateTransport();}
+    }
     public void Feed(byte[] pcm,Func<byte[],bool> trySend)
     {
         if(pcm.Length!=960)throw new ArgumentException("Expected 20 ms / 24 kHz mono PCM16");
         lock(gate){
+            if(userMuted)return;
             if(playing){if(captureWhilePlaying)Add(pcm);return;}
             if(frames.Count==0&&trySend(pcm))return;
             // Never overtake a previously buffered frame. Replay at <=2x live input rate.

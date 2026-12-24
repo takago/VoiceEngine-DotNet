@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.1 (development prerelease)
+
+- Improve KonnyakuTalk UI, history layouts, per-language volume and language levels, and microphone pause.
+- Add LanguagePractice as an independent Android sample.
+- Separate optional VoiceEngine.Speech from sample UI and platform code; prefer MP3 and configure delivery per endpoint.
+- Remove unused standalone STT diagnostics, share generic helpers, retain app-specific cards and conversation control.
+- Add mock HTTP speech regression coverage and dependency-boundary checks.
+
 ## v0.3.0 (development prerelease)
 
 - Add KonnyakuTalk 0.1.0, an experimental Android Japanese/English interpreter.

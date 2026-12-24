@@ -4,4 +4,6 @@
   <Project Path="apps/VoiceEngine.BasicChat/VoiceEngine.BasicChat.csproj" />
   <Project Path="apps/VoiceEngine.Chat/VoiceEngine.Chat.csproj" />
   <Project Path="apps/KonnyakuTalk/KonnyakuTalk.csproj" />
+  <Project Path="apps/VoiceEngine.LanguagePractice/VoiceEngine.LanguagePractice.csproj" />
+  <Project Path="src/VoiceEngine.Speech/VoiceEngine.Speech.csproj" />
 </Solution>

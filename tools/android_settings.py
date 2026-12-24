@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 p=argparse.ArgumentParser()
 p.add_argument('--adb',default='adb')
 p.add_argument('--source',type=Path,required=True)
-p.add_argument('--package',choices=('jp.takago.voiceengine.chat','jp.takago.voiceengine.chat.styled','jp.takago.voiceengine.interpreter'),default='jp.takago.voiceengine.chat.styled')
+p.add_argument('--package',choices=('jp.takago.voiceengine.chat','jp.takago.voiceengine.chat.styled','jp.takago.voiceengine.interpreter','jp.takago.voiceengine.languagepractice'),default='jp.takago.voiceengine.chat.styled')
 a=p.parse_args()
 try:
     if a.source.stat().st_size>1024*1024: raise ValueError()
@@ -32,4 +32,4 @@ try:
     subprocess.run([a.adb,'shell','-T',cmd],input=payload,check=True)
 except (OSError,subprocess.CalledProcessError):
     sys.exit('ADB provisioning failed. Check USB authorization and install the debug APK (run-as required).')
-print('Private Realtime settings imported. Start VoiceEngine Chat on the phone.')
+print('Private Realtime settings imported. Start the selected app on the phone.')

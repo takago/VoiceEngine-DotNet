@@ -78,3 +78,6 @@ settings.local.json.*.tmp
 /interpreter-volumes.json
 /apps/KonnyakuTalk/Assets/Fonts/
 !/tests/InterpreterSmoke/tone.mp3
+
+/apps/VoiceEngine.LanguagePractice/Assets/Fonts/
+/practice-options.json

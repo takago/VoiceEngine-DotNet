@@ -1,21 +1,63 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Diagnostics;
-namespace VoiceEngine.KonnyakuTalk;
+using static VoiceEngine.Speech.SpeechHttp;
 
-public sealed partial class InterpreterView
+namespace VoiceEngine.Speech;
+
+public enum TtsStreamFormat { SseAudioFiles, PcmWave }
+
+public static class TtsClient
 {
+    public sealed record TtsResult(byte[] Pcm,string Info);
+    // A single routing point, independent of language and model name.
+    public static async Task<string> SynthesizeTo(TtsConfig config,string text,bool skipTls,bool normalize,Func<byte[],Task> enqueue,CancellationToken ct,HttpClient? client = null)
+    {
+        switch(config.ResolveDelivery())
+        {
+            case TtsDelivery.SseWave:
+                return await StreamSpeech(config,text,TtsStreamFormat.SseAudioFiles,skipTls,normalize,enqueue,ct,client);
+            case TtsDelivery.PcmWaveStream:
+                return await StreamSpeech(config,text,TtsStreamFormat.PcmWave,skipTls,normalize,enqueue,ct,client);
+            default:
+                var result=await SynthesizeDetailed(config,text,skipTls,normalize,ct,client);
+                ct.ThrowIfCancellationRequested();
+                await enqueue(result.Pcm);
+                return result.Info;
+        }
+    }
+    public static async Task<TtsResult> SynthesizeDetailed(TtsConfig config,string text,bool skipTls,bool normalize,CancellationToken ct, HttpClient? client = null)
+    {
+        var format=config.ResolveDelivery()==TtsDelivery.Mp3?"mp3":"wav";
+        using var req=new HttpRequestMessage(HttpMethod.Post,config.Url){Content=JsonContent.Create(new{model=config.Model,voice=config.Voice,input=text,response_format=format})};
+        if(config.ApiKey.Length>0)req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",config.ApiKey);
+        using var res=await (client ?? HttpFor(skipTls)).SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);res.EnsureSuccessStatusCode();
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        using var stream=await res.Content.ReadAsStreamAsync(timeout.Token);using var data=new MemoryStream();byte[] buffer=new byte[16384];int n;
+        while((n=await stream.ReadAsync(buffer.AsMemory(),timeout.Token))>0){if(data.Length+n>32*1024*1024)throw new IOException("TTS audio too large");data.Write(buffer,0,n);}
+        var bytes=data.ToArray();var media=res.Content.Headers.ContentType?.MediaType??"不明";var summary=$"HTTP {(int)res.StatusCode} / {media} / {bytes.Length:N0} bytes\nTLS証明書検証: {(skipTls?"無効（開発用）":"有効")}";
+        if(media.StartsWith("text/html",StringComparison.OrdinalIgnoreCase)||media.StartsWith("application/json",StringComparison.OrdinalIgnoreCase))throw new DiagnosticFault(summary+"\n音声ではないHTTP応答です．音声合成のURL（/v1/audio/speech）・プロキシ・API設定を確認してください．");
+        try{
+            var decoded=await Task.Run(()=>TtsAudioDecoder.Decode(bytes,ct),ct);var level=await Task.Run(()=>TtsLevel.Apply(decoded.Pcm,config.VolumePercent,normalize),ct);var pcm=level.Pcm;
+            string source=decoded.SampleRate>0?$" / {decoded.SampleRate} Hz / {decoded.Channels} ch":"";
+            return new TtsResult(pcm,summary+$"\n要求形式: {format.ToUpperInvariant()}\n受信形式: {decoded.Format}{source}\nPCM 24kHz / {pcm.Length/48000.0:F2}秒\n音量 {config.VolumePercent}% / 自動補正 {(normalize?"ON":"OFF")} / gain {level.Gain:F2}x\nRMS {level.BeforeRms:F3} → {level.AfterRms:F3} / Peak {level.Peak:F3}");
+        }catch(OperationCanceledException){throw;}
+        catch(FormatException ex){throw new DiagnosticFault(summary+"\n音声変換失敗: "+ex.Message);}
+        catch(Exception ex){throw new DiagnosticFault(summary+"\n音声デコード失敗: "+ex.GetType().Name);}
+    }
+
     // The HTTP response is consumed as it arrives. No MP3 frame guessing.
     // Irodori emits independent audio files in SSE; Kokoro emits PCM16 WAV.
-    static async Task<string> StreamSpeech(TtsConfig cfg,string text,bool japanese,bool skipTls,bool normalize,Func<byte[],Task> enqueue,CancellationToken ct)
+    public static async Task<string> StreamSpeech(TtsConfig cfg,string text,TtsStreamFormat format,bool skipTls,bool normalize,Func<byte[],Task> enqueue,CancellationToken ct, HttpClient? client = null)
     {
+        bool sse=format switch { TtsStreamFormat.SseAudioFiles=>true, TtsStreamFormat.PcmWave=>false, _=>throw new ArgumentOutOfRangeException(nameof(format)) };
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromSeconds(120));var token=deadline.Token;
-        object body=japanese?new {model=cfg.Model,voice=cfg.Voice,input=text,response_format="wav",stream_format="sse",irodori=new {chunking_enabled=true,chunk_min_chars=1}}:(object)new {model=cfg.Model,voice=cfg.Voice,input=text,response_format="wav",stream=true};
+        object body=sse?new {model=cfg.Model,voice=cfg.Voice,input=text,response_format="wav",stream_format="sse",irodori=new {chunking_enabled=true,chunk_min_chars=1}}:(object)new {model=cfg.Model,voice=cfg.Voice,input=text,response_format="wav",stream=true};
         using var req=new HttpRequestMessage(HttpMethod.Post,cfg.Url){Content=JsonContent.Create(body)};
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(japanese?"text/event-stream":"audio/wav"));
+        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(sse?"text/event-stream":"audio/wav"));
         if(cfg.ApiKey.Length>0)req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",cfg.ApiKey);
         var sw=Stopwatch.StartNew();double first=-1;long total=0;int chunks=0;double? smooth=null;
         async Task Emit(byte[] pcm){
@@ -31,10 +73,10 @@ public sealed partial class InterpreterView
             for(int i=0;i<pcm.Length;i+=2){int x=BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(i,2));BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i,2),(short)Math.Clamp(Math.Round(x*gain),short.MinValue,short.MaxValue));}
             if(first<0)first=sw.Elapsed.TotalSeconds;await enqueue(pcm);total+=pcm.Length;chunks++;
         }
-        using var res=await HttpFor(skipTls).SendAsync(req,HttpCompletionOption.ResponseHeadersRead,token);res.EnsureSuccessStatusCode();
+        using var res=await (client ?? HttpFor(skipTls)).SendAsync(req,HttpCompletionOption.ResponseHeadersRead,token);res.EnsureSuccessStatusCode();
         string media=res.Content.Headers.ContentType?.MediaType??"unknown";
         using var stream=await res.Content.ReadAsStreamAsync(token);
-        if(japanese){
+        if(sse){
             if(media!="text/event-stream")throw new DiagnosticFault("Irodori SSE未対応: "+media+"．ストリーミングをOFFにしてください．");
             using var reader=new StreamReader(stream,Encoding.UTF8);string ev="";var data=new StringBuilder();bool done=false;int expected=0;
             async Task Dispatch(){
