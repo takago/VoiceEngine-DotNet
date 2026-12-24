@@ -55,6 +55,8 @@ public sealed class UChatSettings
 {
     // Opt-in runtime flags; existing clients and serialized settings remain unchanged.
     public bool TextOnlyOutput { get; set; }
+    // Runtime-only opt-in: receive committed STT results without automatic LLM responses.
+    public bool TranscriptionOnly { get; set; }
     public bool HoldMicrophoneForTextResponse { get; set; }
     public RealtimeApiParameters RealtimeAPI { get; set; } = new();
     public ClientInternalParameters ClientInternal { get; set; } = new();
@@ -110,14 +112,14 @@ public sealed class UChatSettings
     }
     internal object Session(IEnumerable<object> tools, string instructions)
     {
-        var vad = new Dictionary<string,object> { ["type"]="server_vad", ["threshold"]=VadThreshold, ["prefix_padding_ms"]=PrefixPaddingMs, ["silence_duration_ms"]=SilenceDurationMs, ["create_response"]=true, ["interrupt_response"]=!HalfDuplex };
+        var vad = new Dictionary<string,object> { ["type"]="server_vad", ["threshold"]=VadThreshold, ["prefix_padding_ms"]=PrefixPaddingMs, ["silence_duration_ms"]=SilenceDurationMs, ["create_response"]=!TranscriptionOnly, ["interrupt_response"]=!HalfDuplex };
         if (GatewayExtensions) vad["speech_start_ms"] = SpeechStartMs;
         var transcription = new Dictionary<string,object> { ["language"]=TranscriptionLanguage };
         if (!GatewayExtensions) transcription["model"]=TranscriptionModel;
         var format = new { type="audio/pcm", rate=24000 };
         var output = new Dictionary<string,object> { ["format"]=format };
         if (!string.IsNullOrWhiteSpace(Voice)) output["voice"]=Voice;
-        if (TextOnlyOutput)
+        if (TextOnlyOutput || TranscriptionOnly)
             return new { type="session.update", session=new { type="realtime", instructions, output_modalities=new[]{"text"}, audio=new { input=new { format, transcription, turn_detection=vad } }, tools=Array.Empty<object>(), tool_choice="none" } };
         return new { type="session.update", session=new { type="realtime", instructions, output_modalities=new[]{"audio"}, audio=new { input=new { format, transcription, turn_detection=vad }, output }, tools=tools.ToArray(), tool_choice="auto" } };
     }

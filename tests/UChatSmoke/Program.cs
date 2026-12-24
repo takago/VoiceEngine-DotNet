@@ -222,6 +222,38 @@ using(var interpreter=new UChatEngine(interpreterSettings,(_,_,_,_)=>Task.FromRe
 }
 Console.WriteLine("UChat opt-in interpreter text session PASS");
 
+// LanguageTrainer: receive STT directly, with no Realtime LLM response.
+var sttSocket=new FakeSocket();var sttSettings=s.WithAudioMode(UChatAudioMode.HalfDuplex);sttSettings.TranscriptionOnly=true;sttSettings.TextOnlyOutput=true;
+using(var stt=new UChatEngine(sttSettings,(_,_,_,_)=>Task.FromResult<WebSocket>(sttSocket)))
+{
+    var opening=stt.ConnectAsync();var session=(await sttSocket.ReadEvent("session.update")).GetProperty("session");
+    Need(!session.GetProperty("audio").GetProperty("input").GetProperty("turn_detection").GetProperty("create_response").GetBoolean(),"STT mode disables auto response");
+    sttSocket.Push("""{"type":"session.updated"}""");await opening.WaitAsync(TimeSpan.FromSeconds(5));
+    Need(!stt.SendText("not an STT request"),"STT only forbids manual dialogue response");
+    sttSocket.Push("""{"type":"input_audio_buffer.speech_started","item_id":"u1"}""");
+    Need(SpinWait.SpinUntil(()=>stt.InputPending,TimeSpan.FromSeconds(5)),"speech blocks proactive");
+    sttSocket.Push("""{"type":"input_audio_buffer.committed","item_id":"u1"}""");
+    Need(SpinWait.SpinUntil(()=>stt.MicMuted,TimeSpan.FromSeconds(5)),"commit holds microphone");
+    sttSocket.Push("""{"type":"conversation.item.input_audio_transcription.completed","item_id":"stale","transcript":"ignore"}""");
+    sttSocket.Push("""{"type":"input_audio_buffer.committed","item_id":"u2"}""");
+    sttSocket.Push("""{"type":"conversation.item.input_audio_transcription.completed","item_id":"u1","transcript":"Hello there"}""");
+    await sttSocket.Expect("input_audio_buffer.clear");
+    Need(SpinWait.SpinUntil(()=>stt.HasPendingTranscription,TimeSpan.FromSeconds(5)),"completed transcript available");
+    Need(stt.InputPending&&stt.MicMuted&&!stt.TrySendRawPcm(new byte[960]),"pending transcript cannot be interrupted");
+    Need(stt.TryTakeTranscription(out var result)&&result=="Hello there"&&!stt.TryTakeTranscription(out _),"take matching result exactly once");
+    Need(!stt.InputPending&&stt.MicMuted,"caller owns hold after take");
+    stt.MicMuted=false;
+    sttSocket.Push("""{"type":"input_audio_buffer.committed","item_id":"u3"}""");
+    Need(SpinWait.SpinUntil(()=>stt.MicMuted,TimeSpan.FromSeconds(5)),"second hold");
+    sttSocket.Push("""{"type":"conversation.item.input_audio_transcription.failed","item_id":"u3"}""");
+    await sttSocket.Expect("input_audio_buffer.clear");
+    Need(SpinWait.SpinUntil(()=>!stt.InputPending,TimeSpan.FromSeconds(5))&&!stt.HasPendingTranscription,"failed STT releases pending state");
+    stt.MicMuted=false;
+    sttSocket.Push("""{"type":"response.created","response":{"id":"unexpected"}}""");
+    await stt.Completion.WaitAsync(TimeSpan.FromSeconds(5));Need(!stt.Connected,"fail closed if auto response is not disabled");
+}
+Console.WriteLine("UChat transcription-only mode PASS");
+
 sealed class FakeSocket:WebSocket
 {
     readonly Channel<byte[]> rx=Channel.CreateUnbounded<byte[]>(),tx=Channel.CreateUnbounded<byte[]>();WebSocketState state=WebSocketState.Open;

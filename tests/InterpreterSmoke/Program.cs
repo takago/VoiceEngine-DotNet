@@ -9,6 +9,12 @@ var ja=TranslationProtocol.Parse("""{"source_language":"en","target_language":"j
 Assert(ja.TargetLanguage=="ja","en-ja");
 Reject(()=>TranslationProtocol.Parse("""{"source_language":"ja","target_language":"ja","source_text":"a","text":"b"}"""));
 Reject(()=>TranslationProtocol.Parse("not JSON"));
+const string translationJson="""{"source_language":"en","target_language":"ja","source_text":"Hello","text":"こんにちは"}""";
+Assert(TranslationProtocol.Parse("```json\n"+translationJson+"\n```").Text=="こんにちは","fenced translation");
+Assert(TranslationProtocol.Parse("<think>reasoning</think>\n"+translationJson).Text=="こんにちは","wrapped translation");
+Reject(()=>TranslationProtocol.Parse(translationJson+translationJson));
+Reject(()=>TranslationProtocol.Parse("""{"source_language":"ja","target_language":"en","text":"Hello"}"""));
+
 static byte[] Wav(int rate,int channels){using var ms=new MemoryStream();using var w=new BinaryWriter(ms);void Tag(string s)=>w.Write(Encoding.ASCII.GetBytes(s));int frames=rate/10, n=frames*channels*2;Tag("RIFF");w.Write(36+n);Tag("WAVE");Tag("fmt ");w.Write(16);w.Write((short)1);w.Write((short)channels);w.Write(rate);w.Write(rate*channels*2);w.Write((short)(channels*2));w.Write((short)16);Tag("data");w.Write(n);for(int i=0;i<frames;i++)for(int c=0;c<channels;c++)w.Write((short)1000);return ms.ToArray();}
 foreach(int rate in new[]{16000,22050,24000,44100,48000})foreach(int ch in new[]{1,2}){var pcm=PcmWave.WavToPcm24(Wav(rate,ch));Assert(pcm.Length==4800,"WAV duration");Assert(BitConverter.ToInt16(pcm,0)==1000,"WAV level");}
 Reject(()=>PcmWave.WavToPcm24(new byte[8]));

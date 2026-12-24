@@ -27,6 +27,7 @@ public sealed partial class PracticeView
     }
     async Task GenerateProactive(UChatEngine e,PracticeOptions options,PracticeSpeechActivity activity,PracticeTrigger trigger,long revision,UChatResponseSnapshot observed)
     {
+        CancelEnrichment();
         using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime!.Token);proactiveLife=request;
         var ct=request.Token;int attempt=conversationController.Attempts;bool admitted=false;
         try{
@@ -41,8 +42,10 @@ public sealed partial class PracticeView
             }
             // Once admitted, playback owns the usual half-duplex mic hold.
             proactiveLife=null;
-            conversation.Append(reply);RefreshHistory(true);
-            await PlayTurn(e,reply.SourceLanguage,new[]{reply.SourceText});
+            var replyId=TrackTurn(reply);RefreshHistory(true);
+            var playback=PlayTurn(e,reply.SourceLanguage,new[]{reply.SourceText});
+            BeginEnrichment(e,options,replyId,reply);
+            await playback;
         }catch(OperationCanceledException)when(ct.IsCancellationRequested){}
         catch(Exception ex){if(ReferenceEquals(engine,e)&&(admitted||ReferenceEquals(proactiveLife,request))){notice="AI会話支援失敗: "+Explain(ex);diagnostics.Text=notice;conversationController.Suppress(Now);}}
         finally{if(ReferenceEquals(engine,e)&&admitted&&speaking){captureBuffer?.SetPlaying(false);ReleaseAutomaticMute(e);speaking=false;conversationController.ResetWait(Now);}if(ReferenceEquals(proactiveLife,request)){proactiveLife=null;conversationController.ResetWait(Now);}}

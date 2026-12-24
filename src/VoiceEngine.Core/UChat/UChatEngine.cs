@@ -27,6 +27,12 @@ public sealed class UChatEngine : IDisposable
     string responseId="", status="Disconnected", assistant="", transcript="";
     bool busy,started,disposed,micMuted,awaitingResponse,toolRunning,inputActive,suppressNextResponse;
     bool inputResponsePending;
+    string transcriptionItem="";
+    string? pendingTranscript;
+    public bool HasPendingTranscription { get { lock(gate) return pendingTranscript!=null; } }
+    // Exactly one committed utterance; microphone remains held until the caller releases it.
+    public bool TryTakeTranscription(out string text)
+    { lock(gate){text=pendingTranscript??"";pendingTranscript=null;return text.Length>0;} }
     int rounds,turn,captureEpoch;
     double deadline,inputDeadline;
     readonly PlaybackTimeline playback=new();
@@ -45,12 +51,12 @@ public sealed class UChatEngine : IDisposable
     public string UserText {get{lock(gate)return transcript;}}
     public bool Busy {get{lock(gate)return busy||toolRunning||awaitingResponse;}}
     /// <summary>Server VAD, transcription, or the following automatic response has not reached response.created.</summary>
-    public bool InputPending {get{lock(gate)return inputActive||inputResponsePending;}}
+    public bool InputPending {get{lock(gate)return inputActive||inputResponsePending||pendingTranscript!=null;}}
     /// <summary>Atomically hold the mic only when no input, response or playback is active and the observed response has not changed.</summary>
     public bool TryHoldMicrophoneWhenIdle(long epoch,string observedId)
     {
         lock(gate){var snapshot=observation.Snapshot;
-            if(!Connected||micMuted||busy||awaitingResponse||toolRunning||inputActive||inputResponsePending||PlaybackActive||snapshot.Epoch!=epoch||snapshot.ResponseId!=observedId)return false;
+            if(!Connected||micMuted||busy||awaitingResponse||toolRunning||inputActive||inputResponsePending||pendingTranscript!=null||PlaybackActive||snapshot.Epoch!=epoch||snapshot.ResponseId!=observedId)return false;
             micMuted=true;DropMic();QueueEvent(new {type="input_audio_buffer.clear"});return true;
         }
     }
@@ -99,7 +105,7 @@ public sealed class UChatEngine : IDisposable
     }
     public bool SendText(string text,bool audio=true)
     {
-        if(string.IsNullOrWhiteSpace(text)||text.Length>16000)return false;
+        if(settings.TranscriptionOnly||string.IsNullOrWhiteSpace(text)||text.Length>16000)return false;
         if(settings.TextOnlyOutput)audio=false;
         lock(gate){if(!Connected||busy||awaitingResponse||toolRunning||inputActive||PlaybackActive)return false;DropMic();QueueEvent(new {type="input_audio_buffer.clear"});transcript=text;assistant="";rounds=0;turn++;observation.Boundary();responseAudio=audio;awaitingResponse=true;deadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;QueueEvent(new {type="conversation.item.create",item=new {type="message",role="user",content=new[]{new {type="input_text",text}}}});QueueEvent(new {type="response.create",response=new {output_modalities=new[]{audio?"audio":"text"}}});return true;}
     }
@@ -107,7 +113,7 @@ public sealed class UChatEngine : IDisposable
     /// No conversation item, tools, or performance-analysis observation. Never queue behind a busy turn.</summary>
     public bool TrySpeakTouch(string line)
     {
-        if(settings.TextOnlyOutput||string.IsNullOrWhiteSpace(line)||line.Length>100)return false;
+        if(settings.TextOnlyOutput||settings.TranscriptionOnly||string.IsNullOrWhiteSpace(line)||line.Length>100)return false;
         lock(gate){
             if(!Connected||busy||awaitingResponse||toolRunning||inputActive||PlaybackActive)return false;
             touchRequest="touch_"+Guid.NewGuid().ToString("N");
@@ -143,7 +149,7 @@ public sealed class UChatEngine : IDisposable
             try{ws.Abort();}catch{}
             try{await Task.WhenAll(sender,receiver,watchdog).ConfigureAwait(false);}catch{await first.ConfigureAwait(false);}
         }catch(OperationCanceledException)when(disposed){}catch(Exception e){string detail=ConnectionFailure(e);lock(gate){if(!disposed)status=detail;}Console.Error.WriteLine("[Realtime] "+detail);ready.TrySetException(e);}
-        finally{life.Cancel();lock(gate){busy=awaitingResponse=toolRunning=inputActive=inputResponsePending=false;DropMic();outgoing.Clear();ClearPlayback();toolCancellation?.Cancel();if(!status.StartsWith("Connection:",StringComparison.Ordinal))status="Disconnected";DisposeWake();}ready.TrySetCanceled();}
+        finally{life.Cancel();lock(gate){busy=awaitingResponse=toolRunning=inputActive=inputResponsePending=false;pendingTranscript=null;transcriptionItem="";DropMic();outgoing.Clear();ClearPlayback();toolCancellation?.Cancel();if(!status.StartsWith("Connection:",StringComparison.Ordinal))status="Disconnected";DisposeWake();}ready.TrySetCanceled();}
     }
     // Avoid printing arbitrary remote error strings or credentials. Local faults
     // carry a controlled message; remote close status is numeric only.
@@ -167,8 +173,40 @@ public sealed class UChatEngine : IDisposable
     static string Text(JsonElement j,string key)=>j.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"":"";
     void Handle(JsonElement e)
     {
-        lock(gate){if(disposed||life.IsCancellationRequested)return;string type=Text(e,"type"),id=Text(e,"response_id");if(type=="session.updated"){status="Ready";ready.TrySetResult(true);return;}
+        lock(gate){if(disposed||life.IsCancellationRequested)return;string type=Text(e,"type"),id=Text(e,"response_id");if(type=="session.updated"){
+                if(settings.TranscriptionOnly&&e.TryGetProperty("session",out var session)&&session.ValueKind==JsonValueKind.Object&&session.TryGetProperty("audio",out var audio)&&audio.ValueKind==JsonValueKind.Object&&audio.TryGetProperty("input",out var input)&&input.ValueKind==JsonValueKind.Object&&input.TryGetProperty("turn_detection",out var vad)&&vad.ValueKind==JsonValueKind.Object&&vad.TryGetProperty("create_response",out var auto)&&auto.ValueKind!=JsonValueKind.False)throw new RealtimeFault("Server did not disable automatic responses");
+                status="Ready";ready.TrySetResult(true);return;}
             if(type=="error"){status="Realtime error";if(!Connected)throw new IOException("Realtime session rejected");if(touchRequest.Length>0&&e.TryGetProperty("error",out var err)&&(Text(err,"event_id")==touchRequest||Text(err,"event_id").Length==0)){touchRequest="";awaitingResponse=false;status="Touch speech rejected";}return;}
+            if(settings.TranscriptionOnly){
+                if(type=="input_audio_buffer.speech_started"||type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){
+                    // The app owns one committed utterance at a time. Late events from
+                    // PCM already on the wire cannot replace a held/pending turn.
+                    if(micMuted||pendingTranscript!=null||transcriptionItem.Length>0)return;
+                    if(type=="input_audio_buffer.speech_started")observation.Boundary();
+                    inputResponsePending=inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;
+                    if(type=="input_audio_buffer.committed"){
+                        transcriptionItem=Text(e,"item_id");
+                        if(transcriptionItem.Length==0)throw new RealtimeFault("Missing transcription item_id");
+                        micMuted=true;DropMic();
+                    }
+                    return;
+                }
+                if(type=="input_audio_buffer.cleared"){
+                    if(transcriptionItem.Length==0)inputActive=inputResponsePending=false;
+                    return;
+                }
+                if(type=="conversation.item.input_audio_transcription.completed"||type=="conversation.item.input_audio_transcription.failed"){
+                    if(transcriptionItem.Length==0||Text(e,"item_id")!=transcriptionItem)return;
+                    transcriptionItem="";inputActive=inputResponsePending=false;
+                    // Clear only the remaining uncommitted PCM, never the in-flight STT.
+                    QueueEvent(new {type="input_audio_buffer.clear"});
+                    var t=Text(e,"transcript").Trim();
+                    if(type.EndsWith(".completed",StringComparison.Ordinal)&&t.Length>0){transcript=t;pendingTranscript=t;status="Ready";}
+                    else status="Transcription failed or empty";
+                    return;
+                }
+                if(type=="response.created")throw new RealtimeFault("Automatic response in transcription-only session");
+            }
             if(type=="input_audio_buffer.speech_started"){AudioProcessing.LogEvent("Gateway speech_started");if(!settings.HalfDuplex&&!settings.GatewayExtensions){CancelLocal();assistant="";}else observation.Boundary();responseAudio=!settings.TextOnlyOutput;inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
             if(type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){AudioProcessing.LogEvent(type=="input_audio_buffer.speech_stopped"?"Gateway speech_stopped":"Gateway input committed");inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
             if(type=="input_audio_buffer.cleared"||type=="conversation.item.input_audio_transcription.failed"){inputActive=inputResponsePending=false;return;}
@@ -209,5 +247,5 @@ public sealed class UChatEngine : IDisposable
             lock(gate){if(!life.IsCancellationRequested&&turn==generation&&!c.IsCancellationRequested&&ReferenceEquals(toolCancellation,c)&&round<=8){awaitingResponse=true;deadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;QueueEvent(new {type="response.create",response=new {output_modalities=new[]{audio?"audio":"text"}}});}}
         }catch(Exception){life.Cancel();}finally{lock(gate){if(ReferenceEquals(toolCancellation,c)){toolCancellation=null;toolRunning=false;}c.Dispose();}}
     }
-    public void Dispose(){lock(gate){if(disposed)return;disposed=true;busy=awaitingResponse=toolRunning=inputActive=inputResponsePending=false;life.Cancel();toolCancellation?.Cancel();DropMic();outgoing.Clear();ClearPlayback();ready.TrySetCanceled();status="Disconnected";if(!started)DisposeWake();}}
+    public void Dispose(){lock(gate){if(disposed)return;disposed=true;busy=awaitingResponse=toolRunning=inputActive=inputResponsePending=false;pendingTranscript=null;transcriptionItem="";life.Cancel();toolCancellation?.Cancel();DropMic();outgoing.Clear();ClearPlayback();ready.TrySetCanceled();status="Disconnected";if(!started)DisposeWake();}}
 }

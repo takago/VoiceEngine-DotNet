@@ -35,13 +35,22 @@ internal sealed class ConversationHistory
         }
         return merged=result;
     }
-    public void Append(TranslationProtocol.Translation turn)
+    public void Append(TranslationProtocol.Translation turn)=>AppendTracked(turn);
+    public long AppendTracked(TranslationProtocol.Translation turn)
     {
         var speaker=turn.SourceLanguage+":"+(turn.IsLearner?.ToString()??"interpreter");
         if(activeLanguage!=speaker){FinishRun();activeLanguage=speaker;run++;}
         var id=++nextId;turns.Add(new Card(id,run,turn.SourceLanguage,new[]{turn},new[]{id}));
         if(turns.Count>maxTurns)turns.RemoveRange(0,turns.Count-maxTurns);
-        merged=null;
+        merged=null;return id;
+    }
+    // Enrichment does not change identity, order or speaker runs. Deleted turns stay deleted.
+    public bool Enrich(long id,string? translation=null,string? feedback=null)
+    {
+        var index=turns.FindIndex(t=>t.Id==id);if(index<0)return false;
+        var card=turns[index];var old=card.Turns[0];
+        turns[index]=card with {Turns=new[]{old with {Text=translation??old.Text,Feedback=feedback??old.Feedback}}};
+        merged=null;return true;
     }
     public void FinishRun(){activeLanguage=null;merged=null;}
     public bool Remove(Card card){var ids=card.TurnIds.ToHashSet();var changed=turns.RemoveAll(t=>ids.Contains(t.Id))>0;if(changed)merged=null;return changed;}

@@ -2,11 +2,13 @@
 
 ## v0.3.2
 
+- LanguageTrainer: separate session setup, on-demand card assessment with three ratings and end-of-session review, and listening-only display with individual reveals.
 - Standardize application display names as VE App. …; rename LanguagePractice to LanguageTrainer without changing Android IDs, project paths or settings.
 - Add opening questions, level-aware prompts, optional silence assistance (5–60 seconds, up to three attempts) and cancellation on learner activity.
 - Add Chat Completions reasoning effort (auto/none/low/medium/high), preserving omission for auto.
 - Separate dialogue HTTP client and local conversation policy; add conservative input-state and microphone admission guards.
-- Keep speech delivery, AEC algorithms and other app functionality unchanged. Android acoustic and backend interoperability require device testing.
+- Use direct STT and plain-text conversation replies; translate and correct separately without blocking playback.
+- Keep speech delivery and AEC algorithms unchanged; tolerate common JSON wrappers in the interpreter. Android acoustic and backend interoperability require device testing.
 - Restructure documentation and add policy/wire/transport regression cases.
 
 ## v0.3.1 (development prerelease)

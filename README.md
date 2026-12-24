@@ -21,7 +21,7 @@ VE stands for VoiceEngine. Each application can be used independently.
 | VE App. Chat | Android voice chat with Markdown | `make apk` |
 | VE App. BasicChat | Minimal Android voice chat sample | `make basic-apk` |
 | VE App. KonnyakuTalk | Android Japanese/English interpreter | [Setup (Japanese)](docs/KONNYAKUTALK.ja.md) |
-| VE App. LanguageTrainer | Android AI language conversation training | [Setup (Japanese)](docs/LANGUAGE_PRACTICE.ja.md) |
+| VE App. LanguageTrainer | Android AI language training with on-demand feedback, end-of-session review and listening-only mode | [Setup (Japanese)](docs/LANGUAGE_PRACTICE.ja.md) |
 
 LanguageTrainer initiates conversation with questions and offers hints or new topics during silence. Language level, idle delay and reasoning effort are configurable.
 

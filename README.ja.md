@@ -21,7 +21,7 @@ VEはVoiceEngineの略です．アプリは独立して利用できます．
 | VE App. Chat | Androidでの音声対話・Markdown表示 | `make apk` |
 | VE App. BasicChat | Androidでの最小構成サンプル | `make basic-apk` |
 | VE App. KonnyakuTalk | Androidでの日英双方向通訳 | [導入・設定](docs/KONNYAKUTALK.ja.md) |
-| VE App. LanguageTrainer | AndroidでのAI外国語会話練習 | [導入・設定](docs/LANGUAGE_PRACTICE.ja.md) |
+| VE App. LanguageTrainer | AndroidでのAI外国語会話練習（任意の個別評価・終了時の総合評価・文字なしリスニング） | [導入・設定](docs/LANGUAGE_PRACTICE.ja.md) |
 
 LanguageTrainerではAIが質問を始め，回答に困ったときはヒントや新しい話題を提供します．言語レベル，回答待ち時間，Reasoning effortを設定できます．
 

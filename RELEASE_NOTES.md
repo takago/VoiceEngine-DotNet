@@ -2,7 +2,9 @@
 
 - Unified app names: VE App. Tester, Chat, BasicChat, KonnyakuTalk and LanguageTrainer (formerly LanguagePractice).
 - LanguageTrainer 0.2.0: AI-initiated conversation, level-aware questions, configurable silence assistance, conservative activity checks and cancellation, and optional reasoning effort for its Chat Completions model. Auto omits `reasoning_effort`.
-- Compact conversation UI and separated dialogue client / conversation policy. The speech library and AEC algorithms are unchanged. KonnyakuTalk 0.2.1 receives naming/version updates only.
+- LanguageTrainer consumes committed STT transcripts directly (`create_response=false`), generates plain-text replies, and updates translations and optional feedback independently of TTS. Auxiliary calls omit reasoning effort; incomplete auxiliary results never block a reply. Realtime backend must support STT completion events.
+- LanguageTrainer separates session setup from system settings, supports continuous conversation, on-demand per-card assessment with three ratings, and end-of-session review of the retained transcript. Original-only and listening-only display remain available. Assessment failures do not prevent continuing.
+- Compact conversation UI and separated dialogue client / conversation policy. The speech library and AEC algorithms are unchanged. KonnyakuTalk 0.2.1 retains its interpreter pipeline; its JSON parser accepts common model-output wrappers.
 - Existing Android IDs, package names, namespaces, project paths and settings are retained. APK updates require the same signing key. Existing `practice-*` make targets still work; `trainer-*` aliases are available.
 - Reorganized English/Japanese documentation and added regression cases for request parameters, idle policy and Realtime input guard.
 

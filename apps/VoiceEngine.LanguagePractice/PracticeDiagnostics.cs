@@ -16,7 +16,7 @@ using static VoiceEngine.Speech.SpeechHttp;
 namespace VoiceEngine.LanguagePractice;
 public sealed partial class PracticeView
 {
-    readonly Button testJa=new(){Content="日本語を試聴"},testEn=new(){Content="英語を試聴"},testRealtime=new(){Content="接続・翻訳試験"},cancelTest=new(){Content="試験中止"},saveSettings=new(){Content="設定を保存"};
+    readonly Button testJa=new(){Content="日本語を試聴"},testEn=new(){Content="英語を試聴"},testRealtime=new(){Content="接続試験"},cancelTest=new(){Content="試験中止"},saveSettings=new(){Content="設定を保存"};
     readonly TextBlock diagnostics=new(){Text="対話を停止した状態で試験できます．",TextWrapping=TextWrapping.Wrap}, saved=new(){TextWrapping=TextWrapping.Wrap};
     CancellationTokenSource? diagnosticLife;
 
@@ -27,10 +27,10 @@ public sealed partial class PracticeView
     TextBlock? activeResult;
     Control SettingsLayout()
     {
-        TextButton(testRealtime,"接続・翻訳試験");TextButton(testJa,"日本語を試聴");TextButton(testEn,"英語を試聴");
+        TextButton(testRealtime,"接続試験");TextButton(testJa,"日本語を試聴");TextButton(testEn,"英語を試聴");
         var body=Stack(new TextBlock{Text=PracticeApp.Title,FontSize=20,FontWeight=FontWeight.SemiBold},Label("対話を停止して設定・試験を行ってください．変更は保存し，次回接続から適用します．"),
             PracticeSettings(),
-            Section("リアルタイム通信","接続と翻訳の確認",LabeledField("URL（WSS）",url),LabeledField("モデル名",model),LabeledField("APIキー",key),extensions,testRealtime,ResultBox(realtimeResult)),
+            Section("リアルタイム通信","音声認識セッションの接続確認（実際の認識は会話開始後に確認）",LabeledField("URL（WSS）",url),LabeledField("モデル名",model),LabeledField("APIキー",key),extensions,testRealtime,ResultBox(realtimeResult)),
             Section("日本語音声合成","日本語の音声合成・再生",ja.Layout(),testJa,ResultBox(jaResult)),
             Section("英語音声合成","英語の音声合成・再生",en.Layout(),testEn,ResultBox(enResult)),
             Section("発話検出","無音時間を長くすると文が途中で切れにくくなります．しきい値を下げると小さい声に反応しやすくなります．",vadSilenceLabel,vadSilence,vadSensitivityLabel,vadSensitivity),
@@ -54,7 +54,7 @@ public sealed partial class PracticeView
     UChatSettings BuildConfig(bool hold)
     {
         var c=(imported??new UChatSettings()).WithAudioMode(UChatAudioMode.HalfDuplex);
-        c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.GatewayExtensions=extensions.IsChecked==true;c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions=TranslationProtocol.InstructionsFor(1,1);c.Endpoint();return c;
+        c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.GatewayExtensions=extensions.IsChecked==true;c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.TranscriptionOnly=true;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions="Transcribe the learner audio; do not generate a conversation response.";c.Endpoint();return c;
     }
     void LoadLocalOptions()
     {
@@ -82,7 +82,7 @@ public sealed partial class PracticeView
     async Task<string> TestRealtime(CancellationToken token)
     {
         var cfg=BuildConfig(false);using var e=new UChatEngine(cfg);diagnostics.Text="WebSocket接続・session.updated 待ち…";await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),token);
-        diagnostics.Text="接続成功．テキスト翻訳応答待ち…";if(!e.SendText("こんにちは",false))throw new DiagnosticFault("接続成功．テキストを送信できませんでした．");var sw=Stopwatch.StartNew();
-        while(sw.Elapsed.TotalSeconds<60){token.ThrowIfCancellationRequested();if(!e.Connected)throw new DiagnosticFault("Realtime切断: "+e.Status);if(e.Status=="Realtime error")throw new DiagnosticFault("Realtimeが要求を拒否しました．モデル・設定・Gatewayログを確認してください．");var s=e.ResponseSnapshot;if(s.Completed){var t=TranslationProtocol.Parse(s.Text);if(t.SourceLanguage!="ja"||t.TargetLanguage!="en")throw new DiagnosticFault("接続・応答成功．翻訳先の言語が違います．");return "WebSocket / session.updated / text response 成功\nTLS証明書検証: "+(cfg.SkipTlsVerification?"無効（開発用）":"有効")+"\n原文: "+t.SourceText+"\n翻訳: "+t.Text;}await Task.Delay(100,token);}throw new TimeoutException();
+        token.ThrowIfCancellationRequested();
+        return "WebSocket / session.updated 成功\nTLS証明書検証: "+(cfg.SkipTlsVerification?"無効（開発用）":"有効")+"\n音声認識そのものは会話開始後に確認してください．";
     }
 }
