@@ -1,0 +1,11 @@
+{
+  "name": "VoiceEngine.Runtime",
+  "rootNamespace": "VoiceEngine",
+  "references": [],
+  "autoReferenced": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "VoiceEngine.Core.dll",
+    "System.Text.Json.dll"
+  ]
+}

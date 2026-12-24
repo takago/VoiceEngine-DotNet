@@ -1,0 +1,9 @@
+{
+  "package": "System.Runtime.CompilerServices.Unsafe/6.1.2",
+  "license_type": "expression",
+  "license": "MIT",
+  "upstream_documents": {
+    "LICENSE.TXT": "https://raw.githubusercontent.com/dotnet/maintenance-packages/f62ca0009b038cab4725a720f386623a969d73ad/LICENSE"
+  },
+  "upstream_notice_not_found": "https://raw.githubusercontent.com/dotnet/maintenance-packages/f62ca0009b038cab4725a720f386623a969d73ad/THIRD-PARTY-NOTICES.TXT"
+}
