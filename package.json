@@ -1,0 +1,16 @@
+{
+  "name": "jp.takago.voiceengine",
+  "version": "0.3.2",
+  "displayName": "VoiceEngine-DotNet",
+  "description": "Managed realtime voice processing, acoustic echo cancellation and OpenAI-compatible Realtime client. UI-independent.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "dependencies": {},
+  "author": {
+    "name": "TAKAGO LAB",
+    "url": "https://github.com/takago"
+  },
+  "documentationUrl": "https://github.com/takago/VoiceEngine-DotNet",
+  "changelogUrl": "https://github.com/takago/VoiceEngine-DotNet/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/takago/VoiceEngine-DotNet/blob/main/LICENSE"
+}
