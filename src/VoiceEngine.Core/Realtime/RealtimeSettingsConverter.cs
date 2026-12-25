@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 /// <summary>Read flat legacy or grouped settings; write only the grouped format.</summary>
-public sealed class UChatSettingsConverter : JsonConverter<UChatSettings>
+public sealed class RealtimeSettingsConverter : JsonConverter<RealtimeSettings>
 {
     public const string ApiSection = "OpenAI_RealtimeAPI_Param";
     public const string ClientSection = "Client_Internal_Param";
@@ -27,13 +27,13 @@ public sealed class UChatSettingsConverter : JsonConverter<UChatSettings>
             foreach (var p in Fields(group)) result[p.Key]=p.Value; // grouped values win
         return result;
     }
-    public override UChatSettings Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override RealtimeSettings Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var doc = JsonDocument.ParseValue(ref reader);
         var root = Fields(doc.RootElement);
         var api = Group(root,ApiSection,ApiFields);
         var client = Group(root,ClientSection,ClientFields);
-        var result = new UChatSettings {
+        var result = new RealtimeSettings {
             RealtimeAPI = JsonSerializer.Deserialize<RealtimeApiParameters>(JsonSerializer.Serialize(api),GroupOptions)!,
             ClientInternal = JsonSerializer.Deserialize<ClientInternalParameters>(JsonSerializer.Serialize(client),GroupOptions)!
         };
@@ -44,7 +44,7 @@ public sealed class UChatSettingsConverter : JsonConverter<UChatSettings>
         }
         return result;
     }
-    public override void Write(Utf8JsonWriter writer, UChatSettings value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, RealtimeSettings value, JsonSerializerOptions options)
     {
         writer.WriteStartObject();
         writer.WritePropertyName(ApiSection); JsonSerializer.Serialize(writer,value.RealtimeAPI,GroupOptions);

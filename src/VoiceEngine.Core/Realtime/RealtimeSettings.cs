@@ -1,7 +1,8 @@
+using global::VoiceEngine.Core.Audio;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 public sealed class RealtimeApiParameters
 {
@@ -37,21 +38,21 @@ public sealed class ClientInternalParameters
     public int ResponseTimeoutSeconds { get; set; } = 120;
     [JsonIgnore] public bool HalfDuplex { get; set; }
     [JsonIgnore] public bool AecEnabled { get; set; } = true;
-    [JsonIgnore] public UChatAudioMode Mode
+    [JsonIgnore] public RealtimeAudioMode Mode
     {
-        get => HalfDuplex ? UChatAudioMode.HalfDuplex : AecEnabled ? UChatAudioMode.AecFullDuplex : UChatAudioMode.FullDuplex;
-        set { if (!Enum.IsDefined(typeof(UChatAudioMode), value)) throw new ArgumentOutOfRangeException(nameof(value)); HalfDuplex = value == UChatAudioMode.HalfDuplex; AecEnabled = value == UChatAudioMode.AecFullDuplex; }
+        get => HalfDuplex ? RealtimeAudioMode.HalfDuplex : AecEnabled ? RealtimeAudioMode.AecFullDuplex : RealtimeAudioMode.FullDuplex;
+        set { if (!Enum.IsDefined(typeof(RealtimeAudioMode), value)) throw new ArgumentOutOfRangeException(nameof(value)); HalfDuplex = value == RealtimeAudioMode.HalfDuplex; AecEnabled = value == RealtimeAudioMode.AecFullDuplex; }
     }
     public string AudioMode
     {
-        get => Mode switch { UChatAudioMode.HalfDuplex => "halfDuplex", UChatAudioMode.FullDuplex => "fullDuplex", _ => "aecFullDuplex" };
-        set => Mode = value switch { "halfDuplex" => UChatAudioMode.HalfDuplex, "fullDuplex" => UChatAudioMode.FullDuplex, "aecFullDuplex" => UChatAudioMode.AecFullDuplex, _ => throw new JsonException("Invalid audioMode") };
+        get => Mode switch { RealtimeAudioMode.HalfDuplex => "halfDuplex", RealtimeAudioMode.FullDuplex => "fullDuplex", _ => "aecFullDuplex" };
+        set => Mode = value switch { "halfDuplex" => RealtimeAudioMode.HalfDuplex, "fullDuplex" => RealtimeAudioMode.FullDuplex, "aecFullDuplex" => RealtimeAudioMode.AecFullDuplex, _ => throw new JsonException("Invalid audioMode") };
     }
     internal ClientInternalParameters Copy() => (ClientInternalParameters)MemberwiseClone();
 }
 
-[JsonConverter(typeof(UChatSettingsConverter))]
-public sealed class UChatSettings
+[JsonConverter(typeof(RealtimeSettingsConverter))]
+public sealed class RealtimeSettings
 {
     // Opt-in runtime flags; existing clients and serialized settings remain unchanged.
     public bool TextOnlyOutput { get; set; }
@@ -88,10 +89,10 @@ public sealed class UChatSettings
     public string TranscriptionLanguage { get => RealtimeAPI.TranscriptionLanguage; set => RealtimeAPI.TranscriptionLanguage = value; }
     public string TranscriptionModel { get => RealtimeAPI.TranscriptionModel; set => RealtimeAPI.TranscriptionModel = value; }
     public int ResponseTimeoutSeconds { get => ClientInternal.ResponseTimeoutSeconds; set => ClientInternal.ResponseTimeoutSeconds = value; }
-    public UChatAudioMode AudioMode { get => ClientInternal.Mode; set => ClientInternal.Mode = value; }
-    public UChatSettings WithAudioMode(UChatAudioMode mode)
+    public RealtimeAudioMode AudioMode { get => ClientInternal.Mode; set => ClientInternal.Mode = value; }
+    public RealtimeSettings WithAudioMode(RealtimeAudioMode mode)
     {
-        var copy = (UChatSettings)MemberwiseClone();
+        var copy = (RealtimeSettings)MemberwiseClone();
         copy.RealtimeAPI = RealtimeAPI.Copy();
         copy.ClientInternal = ClientInternal.Copy();
         copy.AudioMode = mode;

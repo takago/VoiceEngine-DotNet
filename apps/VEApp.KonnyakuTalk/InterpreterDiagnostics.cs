@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using System.Diagnostics;
 using System.Text.Json;
 using Button = Avalonia.Controls.Button;
@@ -51,9 +51,9 @@ public sealed partial class InterpreterView
         if(testing||transitioning||engine!=null)return;
         activeResult=result;try{await RunDiagnostic(name,run);}finally{activeResult=null;}
     }
-    UChatSettings BuildConfig(bool hold)
+    RealtimeSettings BuildConfig(bool hold)
     {
-        var c=(imported??new UChatSettings()).WithAudioMode(UChatAudioMode.HalfDuplex);
+        var c=(imported??new RealtimeSettings()).WithAudioMode(RealtimeAudioMode.HalfDuplex);
         c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.GatewayExtensions=extensions.IsChecked==true;c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions=TranslationProtocol.InstructionsFor(jaLevel.SelectedIndex,enLevel.SelectedIndex);c.Endpoint();return c;
     }
     void LoadLocalOptions()
@@ -81,7 +81,7 @@ public sealed partial class InterpreterView
         => ConversationAudioTest.TestTts(c,text,skipHttpTls.IsChecked==true,normalizeVolume.IsChecked==true,value=>diagnostics.Text=value,token);
     async Task<string> TestRealtime(CancellationToken token)
     {
-        var cfg=BuildConfig(false);using var e=new UChatEngine(cfg);diagnostics.Text="WebSocket接続・session.updated 待ち…";await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),token);
+        var cfg=BuildConfig(false);using var e=new RealtimeEngine(cfg);diagnostics.Text="WebSocket接続・session.updated 待ち…";await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),token);
         diagnostics.Text="接続成功．テキスト翻訳応答待ち…";if(!e.SendText("こんにちは",false))throw new DiagnosticFault("接続成功．テキストを送信できませんでした．");var sw=Stopwatch.StartNew();
         while(sw.Elapsed.TotalSeconds<60){token.ThrowIfCancellationRequested();if(!e.Connected)throw new DiagnosticFault("Realtime切断: "+e.Status);if(e.Status=="Realtime error")throw new DiagnosticFault("Realtimeが要求を拒否しました．モデル・設定・Gatewayログを確認してください．");var s=e.ResponseSnapshot;if(s.Completed){var t=TranslationProtocol.Parse(s.Text);if(t.SourceLanguage!="ja"||t.TargetLanguage!="en")throw new DiagnosticFault("接続・応答成功．翻訳先の言語が違います．");return "WebSocket / session.updated / text response 成功\nTLS証明書検証: "+(cfg.SkipTlsVerification?"無効（開発用）":"有効")+"\n原文: "+t.SourceText+"\n翻訳: "+t.Text;}await Task.Delay(100,token);}throw new TimeoutException();
     }

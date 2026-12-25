@@ -1,5 +1,5 @@
 using System;
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 /// <summary>Capture-thread send policy for verified setup profiles. DTD alone never opens the gate.
 /// Confirm sparse independent evidence in a bounded window, then tolerate short speech gaps.

@@ -1,18 +1,19 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 /// <summary>Offline evaluation through the very same PCM bridge as live capture. No network or files.</summary>
 internal sealed class AudioSetupReplay
 {
     const int Frame=AcousticEchoCanceller.FrameSamples, Rate=AcousticEchoCanceller.SampleRate;
-    readonly UChatAudioProcessor processor;
+    readonly RealtimeAudioProcessor processor;
     readonly float[] render=new float[Frame];
     readonly byte[] pcm=new byte[Frame*2];
-    public UChatAudioProcessor Processor=>processor;
+    public RealtimeAudioProcessor Processor=>processor;
     public AudioSetupReplay(AecProfile profile,bool nearVad,bool hold)
     {
-        processor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,profile.Taps,profile.MaxDelaySamples/24,hold,profile.SetupLookaheadMs,nearVad,profile.SetupVadSensitivity);
+        processor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,profile.Taps,profile.MaxDelaySamples/24,hold,profile.SetupLookaheadMs,nearVad,profile.SetupVadSensitivity);
         if(!processor.LoadEvaluationProfile(profile))throw new InvalidOperationException("学習結果を読み込めません．");
     }
     public void PrimeReference(float[] reference,int start)

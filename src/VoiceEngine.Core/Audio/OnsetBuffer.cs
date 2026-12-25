@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 // Fixed lookahead. Recover only candidate residuals, allowing short gaps
 // between candidates; the caller selects the permitted recovery signal.

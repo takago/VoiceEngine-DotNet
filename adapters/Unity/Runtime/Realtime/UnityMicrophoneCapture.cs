@@ -5,20 +5,20 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace MotionAI
+namespace VoiceEngine.Unity
 {
     // Streaming weighted box resampling: no phase reset at capture block boundaries.
     public sealed class VoicePcmEncoder
     {
-        public const int Rate=MotionAI.DotNet.VoicePcmEncoder.Rate,
-                         FrameSamples=MotionAI.DotNet.VoicePcmEncoder.FrameSamples,
-                         FrameBytes=MotionAI.DotNet.VoicePcmEncoder.FrameBytes;
-        readonly MotionAI.DotNet.VoicePcmEncoder inner;
+        public const int Rate=VoiceEngine.Core.Audio.VoicePcmEncoder.Rate,
+                         FrameSamples=VoiceEngine.Core.Audio.VoicePcmEncoder.FrameSamples,
+                         FrameBytes=VoiceEngine.Core.Audio.VoicePcmEncoder.FrameBytes;
+        readonly VoiceEngine.Core.Audio.VoicePcmEncoder inner;
         public VoicePcmEncoder(int sourceRate,int channels):this(sourceRate,channels,Rate){}
-        public VoicePcmEncoder(int sourceRate,int channels,int targetRate){inner=new MotionAI.DotNet.VoicePcmEncoder(sourceRate,channels,targetRate);}
+        public VoicePcmEncoder(int sourceRate,int channels,int targetRate){inner=new VoiceEngine.Core.Audio.VoicePcmEncoder(sourceRate,channels,targetRate);}
         public int PendingSamples=>inner.PendingSamples;
         public void Feed(float[] data,Action<byte[]> emit)=>inner.Feed(data,emit);
-        public static byte[] Wav(byte[] pcm)=>MotionAI.DotNet.VoicePcmEncoder.Wav(pcm);
+        public static byte[] Wav(byte[] pcm)=>VoiceEngine.Core.Audio.VoicePcmEncoder.Wav(pcm);
     }
     // Snapshot for the main-thread UI. Frame counts refer to 32 ms PCM messages.
     public sealed class VoiceCaptureStats
@@ -101,7 +101,7 @@ namespace MotionAI
             if(!Microphone.IsRecording(device))throw new IOException("Microphone stopped unexpectedly");
             double now=clock.Elapsed.TotalSeconds;double gap=now-lastPoll;
             if(gap>=clip.samples/(double)clip.frequency-.5)throw new IOException("Microphone buffer overrun (Editor paused or stalled for "+gap.ToString("F2")+" s)");lastPoll=now;
-            int next=Microphone.GetPosition(device);long captureTime=beginCapture==null?0:MotionAI.DotNet.UChat.UChatAudioProcessor.NowSamples;if(next<0||next>=clip.samples)throw new IOException("Invalid microphone position");
+            int next=Microphone.GetPosition(device);long captureTime=beginCapture==null?0:VoiceEngine.Core.Realtime.RealtimeAudioProcessor.NowSamples;if(next<0||next>=clip.samples)throw new IOException("Invalid microphone position");
             int advanced=(next-writePosition+clip.samples)%clip.samples;
             if(advanced>(now-lastAdvance+.75)*clip.frequency)throw new IOException("Microphone write position jumped: "+writePosition+" -> "+next+" ("+advanced+" samples in "+(now-lastAdvance).ToString("F2")+" s). Check microphone device / Editor pause.");
             if(advanced>0){writePosition=next;lastAdvance=now;}else if(now-lastAdvance>2)throw new IOException("Microphone write position stopped: "+(device??"System default")+". Check Unity Audio, Play Mode pause/focus and device permissions.");

@@ -1,6 +1,6 @@
 using System.Net.WebSockets;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 /// <summary>Shared standard WebSocket connection factory; no motion protocol dependency.</summary>
 public static class VoiceWebSocketTransport

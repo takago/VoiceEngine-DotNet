@@ -6,13 +6,13 @@ from unity_package import ROOT,DIST,DOTNET,validate,need
 
 def check_nuget():
     for name,dependencies in [('VoiceEngine.Core',set()),('VoiceEngine.StereoKit',{'VoiceEngine.Core','StereoKit'})]:
-        path=DIST/'nuget'/f'{name}.0.3.3.nupkg'
+        path=DIST/'nuget'/f'{name}.0.4.0.nupkg'
         with zipfile.ZipFile(path) as z:
             need(z.testzip() is None,'Broken NuGet '+name)
             need('LICENSE' in z.namelist() and 'NUGET.md' in z.namelist(),'Missing package license/readme '+name)
             manifests=[n for n in z.namelist() if n.endswith('.nuspec')];need(len(manifests)==1,'Missing NuSpec '+name)
             metadata=ET.fromstring(z.read(manifests[0])).find('{*}metadata')
-            need(metadata.findtext('{*}id')==name and metadata.findtext('{*}version')=='0.3.3','NuGet identity '+name)
+            need(metadata.findtext('{*}id')==name and metadata.findtext('{*}version')=='0.4.0','NuGet identity '+name)
             deps={x.get('id') for x in metadata.findall('.//{*}dependency')}
             need(dependencies<=deps and not any(x.startswith('MotionAI.') for x in deps),'NuGet dependencies '+name)
             for tfm in (['netstandard2.1','net10.0'] if name=='VoiceEngine.Core' else ['net10.0']):
@@ -27,7 +27,7 @@ def check_upm():
     need(manifest['voiceengine_commit']==head,'Stale UPM source commit')
     expected={p.relative_to(package).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in package.rglob('*') if p.is_file()}
     actual={}
-    with tarfile.open(DIST/'jp.takago.voiceengine-0.3.3.tgz','r:gz') as archive:
+    with tarfile.open(DIST/'jp.takago.voiceengine-0.4.0.tgz','r:gz') as archive:
         for entry in archive:
             need(entry.name=='package' or entry.name.startswith('package/'),'Tar entry outside package')
             need('..' not in Path(entry.name).parts and (entry.isdir() or entry.isfile()),'Unsafe tar entry')
@@ -40,16 +40,16 @@ def check_upm():
 def consumer():
     with tempfile.TemporaryDirectory(prefix='nuget-consumer-',dir=DIST) as t:
         p=Path(t);project=p/'Consumer.csproj'
-        project.write_text('''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup><PackageReference Include="VoiceEngine.Core" Version="0.3.3" /></ItemGroup></Project>''')
-        (p/'Program.cs').write_text('''using MotionAI.DotNet;
-using MotionAI.DotNet.UChat;
+        project.write_text('''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup><PackageReference Include="VoiceEngine.Core" Version="0.4.0" /></ItemGroup></Project>''')
+        (p/'Program.cs').write_text('''using VoiceEngine.Core.Audio;
+using VoiceEngine.Core.Realtime;
 var aec = new AcousticEchoCanceller();
 var reference = new float[aec.ReferenceHistorySamples];
 var mic = new float[AcousticEchoCanceller.FrameSamples];
 var output = new float[mic.Length];
 aec.Process(reference, mic, output);
 if (output.Any(x => x != 0) || aec.Diagnostics.Frames != 1) throw new Exception("AEC smoke failed");
-using var chat = new UChatEngine(new UChatSettings());
+using var chat = new RealtimeEngine(new RealtimeSettings());
 if (chat.Connected) throw new Exception("Unexpected connection");
 Console.WriteLine("NuGet consumer smoke: PASS");
 ''')

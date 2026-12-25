@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0 (development candidate)
+
+- Breaking source/binary API change: move audio types to `VoiceEngine.Core.Audio`, realtime types to `VoiceEngine.Core.Realtime`, and device adapters to `VoiceEngine.Unity` / `VoiceEngine.StereoKit`. Rename UChat types to Realtime.
+- Keep package IDs, Unity assembly identity, Android application IDs, settings JSON and audio profile paths. Recompile clients. No intentional DSP or protocol changes.
+
+
 ## v0.3.3
 
 - Align executable app directories and project filenames with VEApp.* names. Move shared app sources to shared/.

@@ -1,5 +1,5 @@
-using MotionAI.DotNet;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Audio;
+using VoiceEngine.Core.Realtime;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -18,13 +18,13 @@ if((args.Length==2&&args[0]=="--replay")||(args.Length==3&&args[0]=="--replay-se
         Need(r.ReadInt32()==48000&&r.ReadInt16()==2&&r.ReadInt16()==16&&Tag()=="data","invalid WAV format");
         int n=r.ReadInt32();Need(n>0&&n<=24000*60*2&&n%2==0,"invalid trace length");var bytes=r.ReadBytes(n);Need(bytes.Length==n,"truncated WAV");return bytes;}
     var referencePcm=ReadTrace(args[1]+"-ref.wav");var micPcm=ReadTrace(args[1]+"-mic.wav");Need(referencePcm.Length==micPcm.Length,"trace length mismatch");
-    UChatAudioProcessor replay;
+    RealtimeAudioProcessor replay;
     if(args[0]=="--replay-setup"){
         var saved=JsonSerializer.Deserialize<AecProfile>(File.ReadAllText(args[2]))??throw new Exception("Invalid setup profile");
         Need(saved.SetupVersion==1,"setup3 profile required");
         var replayDir=Path.Combine(Path.GetTempPath(),"motionai-replay-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(replayDir);
-        try{File.Copy(args[2],UChatAudioProcessor.SetupProfilePath(replayDir,"replay"));replay=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,saved.Taps,saved.MaxDelaySamples/24,onsetLookaheadMs:saved.SetupLookaheadMs);replay.LoadAudioSetup(replayDir,"replay");Need(!replay.ProfileLoadFailed,"profile failed to load");}finally{Directory.Delete(replayDir,true);}
-    }else replay=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);
+        try{File.Copy(args[2],RealtimeAudioProcessor.SetupProfilePath(replayDir,"replay"));replay=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,saved.Taps,saved.MaxDelaySamples/24,onsetLookaheadMs:saved.SetupLookaheadMs);replay.LoadAudioSetup(replayDir,"replay");Need(!replay.ProfileLoadFailed,"profile failed to load");}finally{Directory.Delete(replayDir,true);}
+    }else replay=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex);
     string frameFile=args[1]+"-frames.csv";
     string[][]? frameRows=File.Exists(frameFile)?File.ReadAllLines(frameFile).Skip(1).Select(line=>line.Split(',')).ToArray():null;
     if(frameRows!=null)Need(frameRows.Length==micPcm.Length/(frame*2),"trace frame metadata mismatch");
@@ -91,7 +91,7 @@ Need(Math.Abs(tracking.Diagnostics.DelayMs-newLag*1000.0/rate)<3&&Db(jumpInput,j
 Console.WriteLine($"Reacquisition: {tracking.Diagnostics.DelayMs:F2} ms; {Db(jumpInput,jumpOutput):F1} dB");
 // Test the real PCM/timestamp bridge: fragmented render writes, 20 ms capture chunks,
 // non-zero clock origin and callback jitter. No networking or audio devices.
-var processor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);
+var processor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex);
 const long origin=1000000;int bridgeFrames=260, bridgeDelay=1399;var source=new float[(bridgeFrames+4)*frame];var captured=new float[source.Length];
 for(int i=0;i<source.Length;i++)source[i]=Noise(rng)*.42f;
 for(int i=bridgeDelay;i<source.Length;i++)captured[i]=source[i-bridgeDelay]*.6f;
@@ -107,14 +107,14 @@ for(int f=0;f<bridgeFrames;f++){
 Need(processor.Diagnostics.Frames==bridgeFrames&&processor.Diagnostics.DelayLocked&&Db(raw,processed)>15,"timestamp/PCM bridge");
 Console.WriteLine($"PCM bridge ERLE {Db(raw,processed):F1} dB; {processor.Status}");
 // Zero reference and cancellation keep the microphone unchanged; no look-ahead.
-var empty=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);empty.BeginCapture(origin);var input=Encode(near,0,2*frame);var clone=(byte[])input.Clone();empty.ProcessCapture(input);Need(input.SequenceEqual(clone),"silence reference transparency");
+var empty=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex);empty.BeginCapture(origin);var input=Encode(near,0,2*frame);var clone=(byte[])input.Clone();empty.ProcessCapture(input);Need(input.SequenceEqual(clone),"silence reference transparency");
 empty.WriteRender(chunk,frame,origin+2*frame,true);empty.DiscardFutureRender(origin+2*frame);input=(byte[])clone.Clone();empty.ProcessCapture(input);Need(input.SequenceEqual(clone),"future reference cancellation");
 // Modes and legacy JSON compatibility.
-var settings=new UChatSettings();Need(settings.AudioMode==UChatAudioMode.AecFullDuplex,"default AEC");
-var legacy=JsonSerializer.Deserialize<UChatSettings>("{\"HalfDuplex\":true}")!;Need(legacy.AudioMode==UChatAudioMode.HalfDuplex,"legacy half duplex");
-foreach(var mode in Enum.GetValues<UChatAudioMode>()){
+var settings=new RealtimeSettings();Need(settings.AudioMode==RealtimeAudioMode.AecFullDuplex,"default AEC");
+var legacy=JsonSerializer.Deserialize<RealtimeSettings>("{\"HalfDuplex\":true}")!;Need(legacy.AudioMode==RealtimeAudioMode.HalfDuplex,"legacy half duplex");
+foreach(var mode in Enum.GetValues<RealtimeAudioMode>()){
     settings.AudioMode=mode;Need(settings.AudioMode==mode,"mode round trip");
-    if(mode!=UChatAudioMode.AecFullDuplex){var off=new UChatAudioProcessor(mode);input=(byte[])clone.Clone();off.ProcessCapture(input);Need(input.SequenceEqual(clone),"AEC bypass");}
+    if(mode!=RealtimeAudioMode.AecFullDuplex){var off=new RealtimeAudioProcessor(mode);input=(byte[])clone.Clone();off.ProcessCapture(input);Need(input.SequenceEqual(clone),"AEC bypass");}
 }
 // Preallocated processing path: measure managed allocation after JIT warmup.
 var alloc=new AcousticEchoCanceller();Array.Fill(h,.01f);Array.Clear(mic);for(int i=0;i<20;i++)alloc.Process(h,mic,clean);
@@ -163,11 +163,11 @@ string dir=Path.Combine(Path.GetTempPath(),"motionai-aec-"+Guid.NewGuid().ToStri
 try{
     var weakWeights=new float[1024];weakWeights[1023-120]=.006f*.65f;weakWeights[1023-333]=.006f*.13f;
     var weakProfile=new AecProfile{Taps=1024,MaxDelaySamples=7200,Delay=1480,PeakLag=1600,NoisePower=1e-10,VoicePower=1.2e-5,Weights=weakWeights,SetupVersion=1,SetupVadSensitivity=.70f,SetupLookaheadMs=60};
-    AudioProfileStore.Save(UChatAudioProcessor.SetupProfilePath(dir,"weak-device"),weakProfile);
-    var quiet=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:60);
+    AudioProfileStore.Save(RealtimeAudioProcessor.SetupProfilePath(dir,"weak-device"),weakProfile);
+    var quiet=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,onsetLookaheadMs:60);
     quiet.LoadAudioSetup(dir,"weak-device",record:true);
     Need(!quiet.ProfileLoadFailed&&quiet.Diagnostics.DelayLocked,"weak echo setup profile");
-    var incompatible=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,taps:2048);incompatible.LoadAudioSetup(dir,"weak-device");
+    var incompatible=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,taps:2048);incompatible.LoadAudioSetup(dir,"weak-device");
     Need(incompatible.ProfileLoadFailed&&!incompatible.Diagnostics.DelayLocked,"incompatible profile must fall back without measurement");
     // Verified profile, then a new segment after silence. Speech-like correlated
     // reference with a different amplitude from the calibration stimulus.
@@ -199,7 +199,7 @@ try{
         Taps=known.Taps,MaxDelaySamples=known.MaxDelaySamples,Delay=1480,PeakLag=1600,NoisePower=1e-10,VoicePower=1e-4,Weights=coeff,SetupVersion=1}));
     foreach(int lookahead in new[]{60,200,1000}){
     int delayFrames=lookahead/10;
-    var onset=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:lookahead);onset.LoadAudioSetup(dir,"onset-device",useTuning:false);
+    var onset=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,onsetLookaheadMs:lookahead);onset.LoadAudioSetup(dir,"onset-device",useTuning:false);
     Need(onset.CaptureLookaheadMs==lookahead&&!onset.ProfileLoadFailed,"known profile failed to load");
     var onsetRandom=new Random(299);var onsetSource=new float[(100+delayFrames)*frame];var onsetSpeech=new float[onsetSource.Length];
     for(int i=0;i<onsetSource.Length;i++){onsetSource[i]=Noise(onsetRandom)*.06f;if(i>=40*frame&&i<60*frame)onsetSpeech[i]=Noise(onsetRandom)*.005f;}
@@ -259,7 +259,7 @@ try{
 }
 {
     var setupDir=Path.Combine(Path.GetTempPath(),"motionai-setup-test-"+Guid.NewGuid().ToString("N"));
-    var setupProcessor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);
+    var setupProcessor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex);
     setupProcessor.LoadAudioSetup(setupDir,"new-device");
     Need(setupProcessor.ProfileLoadFailed&&!setupProcessor.Diagnostics.DelayLocked,"missing setup must never play or start calibration");
     var setupWav=VoicePcmEncoder.Wav(Encode(Enumerable.Repeat(.1f,16000).ToArray(),0,16000));
@@ -308,9 +308,9 @@ try{
     try{
         var weights=new float[1024];weights[1023-120]=.3f;
         var p=new AecProfile{Taps=1024,MaxDelaySamples=7200,Delay=1480,PeakLag=1600,NoisePower=1e-7,VoicePower=.001,Weights=weights,SetupVersion=1,SetupVadSensitivity=.55f,SetupLookaheadMs=300};
-        AudioProfileStore.Save(UChatAudioProcessor.SetupProfilePath(temp,"parity"),p);
-        var live=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:p.SetupLookaheadMs);live.LoadAudioSetup(temp,"parity");
-        var recorded=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:p.SetupLookaheadMs);recorded.LoadAudioSetup(temp,"parity",record:true);
+        AudioProfileStore.Save(RealtimeAudioProcessor.SetupProfilePath(temp,"parity"),p);
+        var live=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,onsetLookaheadMs:p.SetupLookaheadMs);live.LoadAudioSetup(temp,"parity");
+        var recorded=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,onsetLookaheadMs:p.SetupLookaheadMs);recorded.LoadAudioSetup(temp,"parity",record:true);
         var recordedPcm=new List<byte>();
         var offline=new AudioSetupReplay(p,true,true);var reference=new float[360*frame];var setupInput=new float[reference.Length];var r=new Random(817);
         for(int i=0;i<reference.Length;i++){reference[i]=i<240*frame?Noise(r)*.2f:0;setupInput[i]=(i>=1600?.3f*reference[i-1600]:0)+(i>=100*frame&&i<160*frame?.05f*(float)Math.Sin(i*.06):0);}
@@ -408,7 +408,7 @@ try{
     string setupStateDir=Path.Combine(Path.GetTempPath(),"motionai-setup-state-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(setupStateDir);string profile=Path.Combine(setupStateDir,"profile.json");File.WriteAllText(profile,"previous profile");
     try{
         var prompts=Enumerable.Range(0,6).Select(i=>new float[i==5?6*rate:frame]).ToArray();
-        using var setup=new AudioSetup(profile,new UChatSettings(),_=>Task.FromResult(prompts));
+        using var setup=new AudioSetup(profile,new RealtimeSettings(),_=>Task.FromResult(prompts));
         Need(SpinWait.SpinUntil(()=>{setup.Tick();return setup.Heading.StartsWith("1 / 6");},5000),"setup prepare");
         var setupInputFrame=new float[frame];var quiet=new float[frame];var renderBlock=new float[frame];long time=0;
         void Feed(float v){Array.Fill(setupInputFrame,v);setup.Read(renderBlock);setup.Observe(setupInputFrame,quiet,time);time+=frame;}
@@ -433,11 +433,11 @@ try{
     try{
         var weights=new float[1024];weights[903]=.3f;
         var profile=new AecProfile{Taps=1024,MaxDelaySamples=7200,Delay=1480,PeakLag=1600,NoisePower=1e-7,VoicePower=.001,Weights=weights,SetupVersion=1,SetupVadSensitivity=.55f,SetupLookaheadMs=300};
-        string path=UChatAudioProcessor.SetupProfilePath(folder,"device");AudioProfileStore.Save(path,profile);
-        var applicationDefaults=new UChatSettings();
+        string path=RealtimeAudioProcessor.SetupProfilePath(folder,"device");AudioProfileStore.Save(path,profile);
+        var applicationDefaults=new RealtimeSettings();
         Need(applicationDefaults.AecOnsetLookaheadMs==200&&applicationDefaults.AecNearEndVadSensitivity==.5f&&applicationDefaults.AecAutoTune,"application AEC defaults");
         var defaultMonitor=new AudioMonitor();
-        var defaultProcessor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:applicationDefaults.AecOnsetLookaheadMs,nearEndVadSensitivity:applicationDefaults.AecNearEndVadSensitivity){Monitor=defaultMonitor};
+        var defaultProcessor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,onsetLookaheadMs:applicationDefaults.AecOnsetLookaheadMs,nearEndVadSensitivity:applicationDefaults.AecNearEndVadSensitivity){Monitor=defaultMonitor};
         defaultProcessor.LoadAudioSetup(folder,"device",useTuning:applicationDefaults.AecAutoTune);
         Need(defaultProcessor.CaptureLookaheadMs==200,"200 ms default survives old saved tuning");
         defaultProcessor.BeginCapture(0);defaultProcessor.ProcessCapture(new byte[frame*2]);
@@ -445,7 +445,7 @@ try{
         defaultProcessor.LoadAudioSetup(folder,"missing-device",useTuning:applicationDefaults.AecAutoTune);
         defaultProcessor.BeginCapture(frame);defaultProcessor.ProcessCapture(new byte[frame*2]);
         Need(defaultProcessor.ProfileLoadFailed&&defaultProcessor.CaptureLookaheadMs==0&&defaultMonitor.Snapshot().Frames[^1].Sensitivity==.5f,"missing profile restores configured sensitivity and protection");
-        var profileProcessor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:80,nearEndVadSensitivity:.4f);
+        var profileProcessor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,onsetLookaheadMs:80,nearEndVadSensitivity:.4f);
         profileProcessor.LoadAudioSetup(folder,"device");
         Need(profileProcessor.CaptureLookaheadMs==80&&profileProcessor.Diagnostics.DelayLocked&&!profileProcessor.ProfileLoadFailed,"saved profile must not override configured lookahead");
         profileProcessor.LoadAudioSetup(folder,"device",record:true,useTuning:false);
@@ -466,28 +466,28 @@ try{
         var previous=File.ReadAllText(path);
         var candidate=AudioProfileStore.WithAppliedTuning(profile,.85f,80);
         var emptyPrompts=new float[6][];
-        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true)){
+        using(var setup=new AudioSetup(path,new RealtimeSettings(),_=>Task.FromResult(emptyPrompts),true)){
             setup.CompleteMeasurement(candidate);
             Need(!setup.Busy&&setup.HasPendingProfile&&File.ReadAllText(path)==previous,"measurement must not save before acceptance");
             setup.ResolveProfile(false);
             Need(!setup.HasPendingProfile&&File.ReadAllText(path)==previous,"rejected candidate changed profile");
         }
-        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true)){
+        using(var setup=new AudioSetup(path,new RealtimeSettings(),_=>Task.FromResult(emptyPrompts),true)){
             setup.CompleteMeasurement(candidate);
             setup.ResolveProfile(true);
             Need(!setup.HasPendingProfile&&AudioProfileStore.Read(path)?.SetupLookaheadMs==80,"accepted candidate not saved");
         }
         string accepted=File.ReadAllText(path);
-        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true))setup.CompleteMeasurement(profile);
+        using(var setup=new AudioSetup(path,new RealtimeSettings(),_=>Task.FromResult(emptyPrompts),true))setup.CompleteMeasurement(profile);
         Need(File.ReadAllText(path)==accepted,"closing pending result changed saved profile");
         string blocked=Path.Combine(folder,"blocked");Directory.CreateDirectory(blocked);
-        using(var setup=new AudioSetup(blocked,new UChatSettings(),_=>Task.FromResult(emptyPrompts),true)){
+        using(var setup=new AudioSetup(blocked,new RealtimeSettings(),_=>Task.FromResult(emptyPrompts),true)){
             setup.CompleteMeasurement(candidate);bool failed=false;
             try{setup.ResolveProfile(true);}catch(IOException){failed=true;}catch(UnauthorizedAccessException){failed=true;}
             Need(failed&&setup.HasPendingProfile,"save failure lost pending result");
             setup.ResolveProfile(false);
         }
-        using(var setup=new AudioSetup(path,new UChatSettings(),_=>Task.FromResult(emptyPrompts)))setup.CompleteMeasurement(profile);
+        using(var setup=new AudioSetup(path,new RealtimeSettings(),_=>Task.FromResult(emptyPrompts)))setup.CompleteMeasurement(profile);
         Need(AudioProfileStore.Read(path)?.SetupLookaheadMs==300,"legacy automatic save changed");
         previous=File.ReadAllText(path);
         profileProcessor.LoadAudioSetup(folder,"device",false,true,true);

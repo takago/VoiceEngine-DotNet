@@ -1,10 +1,11 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 // Offline analysis only. Session state, device I/O and TTS are kept in AudioSetup.cs.
 public sealed partial class AudioSetup

@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 // Streaming weighted box resampling, independent of capture device.
 public sealed class VoicePcmEncoder

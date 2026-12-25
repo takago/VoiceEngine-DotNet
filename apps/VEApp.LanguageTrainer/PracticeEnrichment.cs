@@ -1,4 +1,4 @@
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using VoiceEngine.ConversationShared;
 using static VoiceEngine.LanguagePractice.PracticeDialogueClient;
 namespace VoiceEngine.LanguagePractice;
@@ -30,14 +30,14 @@ public sealed partial class PracticeView
     }
     // UI-thread owned. A single cancellable job prioritizes AI translation, then learner
     // translation. It never controls the microphone or playback.
-    void BeginEnrichment(UChatEngine e,PracticeOptions options,long replyId,TranslationProtocol.Translation reply,long? learnerId=null,TranslationProtocol.Translation? learner=null)
+    void BeginEnrichment(RealtimeEngine e,PracticeOptions options,long replyId,TranslationProtocol.Translation reply,long? learnerId=null,TranslationProtocol.Translation? learner=null)
     {
         CancelEnrichment();
         var job=CancellationTokenSource.CreateLinkedTokenSource(lifetime!.Token);
         enrichmentLife=job;automaticTranslationIds.Add(replyId);if(learnerId is long id&&learner!=null&&learner.Text.Length==0)automaticTranslationIds.Add(id);RefreshHistory(false);
         _=EnrichTurn(e,options,conversation,sessionSkipHttpTls,job,replyId,reply,learnerId,learner);
     }
-    async Task EnrichTurn(UChatEngine e,PracticeOptions options,ConversationHistory history,bool skipTls,CancellationTokenSource job,long replyId,TranslationProtocol.Translation reply,long? learnerId,TranslationProtocol.Translation? learner)
+    async Task EnrichTurn(RealtimeEngine e,PracticeOptions options,ConversationHistory history,bool skipTls,CancellationTokenSource job,long replyId,TranslationProtocol.Translation reply,long? learnerId,TranslationProtocol.Translation? learner)
     {
         var ct=job.Token;
         bool Current()=>!ct.IsCancellationRequested&&ReferenceEquals(engine,e)&&ReferenceEquals(enrichmentLife,job)&&ReferenceEquals(conversation,history);

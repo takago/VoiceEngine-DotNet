@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 internal static class PcmWaveFile
 {

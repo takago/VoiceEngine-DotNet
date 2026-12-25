@@ -1,15 +1,16 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
-public enum UChatAudioMode { AecFullDuplex, HalfDuplex, FullDuplex }
+public enum RealtimeAudioMode { AecFullDuplex, HalfDuplex, FullDuplex }
 
 /// <summary>Common capture/render bridge. Render callbacks publish timestamped PCM into a bounded ring;
 /// only the capture thread runs DSP. Time is in 24 kHz samples on a shared monotonic clock.</summary>
-public sealed class UChatAudioProcessor
+public sealed class RealtimeAudioProcessor
 {
     const int Rate=AcousticEchoCanceller.SampleRate, Frame=AcousticEchoCanceller.FrameSamples;
     readonly AcousticEchoCanceller? filter;
@@ -96,15 +97,15 @@ public sealed class UChatAudioProcessor
     }
     public void SaveConversationTrace()=>trace?.Flush(true);
     public void FlushTrace(){trace?.Flush(true);}
-    public UChatAudioMode Mode {get;}
+    public RealtimeAudioMode Mode {get;}
     public AecDiagnostics Diagnostics=>filter?.Diagnostics??default;
     public static long NowSamples=>CaptureSampleClock.Now;
-    public UChatAudioProcessor(UChatAudioMode mode,int taps=AcousticEchoCanceller.DefaultTaps,int maxDelayMs=AcousticEchoCanceller.DefaultMaxDelayMs,bool holdAdaptationOnDoubleTalk=true,int onsetLookaheadMs=OnsetLookaheadMs,bool nearEndVadEnabled=true,float nearEndVadSensitivity=AudioProcessingDefaults.DirectVadSensitivity)
+    public RealtimeAudioProcessor(RealtimeAudioMode mode,int taps=AcousticEchoCanceller.DefaultTaps,int maxDelayMs=AcousticEchoCanceller.DefaultMaxDelayMs,bool holdAdaptationOnDoubleTalk=true,int onsetLookaheadMs=OnsetLookaheadMs,bool nearEndVadEnabled=true,float nearEndVadSensitivity=AudioProcessingDefaults.DirectVadSensitivity)
     {
         if(!AudioProcessingDefaults.ValidLookahead(onsetLookaheadMs))throw new ArgumentOutOfRangeException(nameof(onsetLookaheadMs));
         if(!AudioProcessingDefaults.ValidSensitivity(nearEndVadSensitivity))throw new ArgumentOutOfRangeException(nameof(nearEndVadSensitivity));
         configuredLookahead=onsetLookaheadMs;configuredSensitivity=nearEndVadSensitivity;
-        Mode=mode;if(mode!=UChatAudioMode.AecFullDuplex)return;
+        Mode=mode;if(mode!=RealtimeAudioMode.AecFullDuplex)return;
         filter=new AcousticEchoCanceller(taps,maxDelayMs){HoldAdaptationOnDoubleTalk=holdAdaptationOnDoubleTalk,NearEndVadEnabled=nearEndVadEnabled,NearEndVadSensitivity=nearEndVadSensitivity};
         render=new RenderReferenceBuffer();
         history=new float[filter.ReferenceHistorySamples];microphone=new float[Frame];output=new float[Frame];
@@ -162,7 +163,7 @@ public sealed class UChatAudioProcessor
     public string Status
     {
         get{
-            if(filter==null)return Mode==UChatAudioMode.HalfDuplex?"Half duplex (AEC off)":"Full duplex (AEC off)";
+            if(filter==null)return Mode==RealtimeAudioMode.HalfDuplex?"Half duplex (AEC off)":"Full duplex (AEC off)";
             var d=Diagnostics;
             string state=d.DelayLocked?(d.DoubleTalk?"double talk":d.FarEndActive?"tracking":"idle"):"searching";
             string delay=d.DelayLocked?$"{d.DelayMs:F1} ms":"--";

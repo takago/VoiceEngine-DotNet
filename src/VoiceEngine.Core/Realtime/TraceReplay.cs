@@ -1,3 +1,4 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 using System.IO;
 using System.Globalization;
@@ -6,7 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 /// <summary>Reprocess 24 kHz mono PCM16 traces without a network or device. Initial DSP history is not preserved by v0.1 traces.</summary>
 public static partial class TraceReplay
@@ -105,11 +106,11 @@ public static partial class TraceReplay
         PcmWaveFile.WriteHeader(w,Rate,samples.Length);foreach(float v in samples)w.Write(PcmWaveFile.Encode(v));
     }
     static double Level(double power)=>10*Math.Log10(Math.Max(1e-12,power));
-    static TraceReplayResult Evaluate(Input data,string path,UChatSettings settings,AudioMonitor? monitor,CancellationToken ct)
+    static TraceReplayResult Evaluate(Input data,string path,RealtimeSettings settings,AudioMonitor? monitor,CancellationToken ct)
     {
         if(File.Exists(path))throw new IOException("Output already exists");
         if(!AudioProcessingDefaults.ValidTaps(settings.AecTaps)||!AudioProcessingDefaults.ValidDelay(settings.AecMaxDelayMs))throw new FormatException("Invalid replay AEC dimensions");
-        var processor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,settings.AecTaps,settings.AecMaxDelayMs,settings.AecHoldAdaptationOnDoubleTalk,settings.AecOnsetLookaheadMs,settings.AecNearEndVadEnabled,settings.AecNearEndVadSensitivity){Monitor=monitor};
+        var processor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,settings.AecTaps,settings.AecMaxDelayMs,settings.AecHoldAdaptationOnDoubleTalk,settings.AecOnsetLookaheadMs,settings.AecNearEndVadEnabled,settings.AecNearEndVadSensitivity){Monitor=monitor};
         var profile=data.Profile;
         if(data.Near!=null&&profile==null){
             if(settings.AecMaxDelayMs*24<1600)throw new InvalidOperationException("Synthetic path requires maximum delay >= 67 ms");
@@ -170,12 +171,12 @@ public static partial class TraceReplay
         result.Add("冒頭欠落（合成・未検出は—）",firstHit>=0&&first>=0?(firstHit-first)/24.0:(double?)null,"ms");
         result.Add("近端のみ・評価フレーム",nearOnly,"","F0");result.Add("近端のみ発話保持（合成・相関指標）",nearOnly>0?100.0*nearHit/nearOnly:(double?)null,"%");
     }
-    public static string Run(string stem,string outputPath,UChatSettings settings,AudioMonitor? monitor=null,CancellationToken cancellationToken=default)
+    public static string Run(string stem,string outputPath,RealtimeSettings settings,AudioMonitor? monitor=null,CancellationToken cancellationToken=default)
         {var r=RunDetailed(stem,outputPath,settings,monitor,cancellationToken);return r.Summary+"\n"+string.Join(" | ",r.Metrics.Select(m=>m.Name+" "+m.Display));}
-    public static TraceReplayResult RunDetailed(string stem,string outputPath,UChatSettings settings,AudioMonitor? monitor=null,CancellationToken cancellationToken=default)
+    public static TraceReplayResult RunDetailed(string stem,string outputPath,RealtimeSettings settings,AudioMonitor? monitor=null,CancellationToken cancellationToken=default)
         =>Evaluate(Load(stem),outputPath,settings,monitor,cancellationToken);
     // Load once so A and B see the identical PCM, timestamps, events and profile.
-    public static TraceReplayComparison Compare(string? stem,string prefix,UChatSettings current,UChatSettings? baseline=null,AudioMonitor? monitor=null,CancellationToken cancellationToken=default)
+    public static TraceReplayComparison Compare(string? stem,string prefix,RealtimeSettings current,RealtimeSettings? baseline=null,AudioMonitor? monitor=null,CancellationToken cancellationToken=default)
     {
         var data=stem==null?Synthetic():Load(stem);
         string a=prefix+"-A.wav",b=prefix+"-B.wav",csv=prefix+"-metrics.csv";

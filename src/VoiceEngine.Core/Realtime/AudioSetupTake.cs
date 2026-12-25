@@ -1,6 +1,7 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 /// <summary>Bounded measurement storage. Each take is owned by the capture thread until evaluation starts.</summary>
 internal sealed class AudioSetupTake

@@ -32,7 +32,7 @@ LanguageTrainerではAIが質問を始め，回答に困ったときはヒント
 - `src/`・`adapters/` — 再利用可能なライブラリとプラットフォームアダプター．
 - `tests/`・`tools/`・`mk/`・`docs/` — 試験，ビルドツール，資料．
 
-既存のアセンブリ名，名前空間，Android ID，設定ファイル，makeターゲットは維持します．詳細は [構成と移行](docs/REPOSITORY_LAYOUT.ja.md) を参照してください．
+アセンブリ名，Android ID，設定ファイル，makeターゲットは維持します．v0.4.0ではC#名前空間とUChat型名を変更しました．[API移行手順](docs/API-MIGRATION-v040.md)を参照してください．詳細は [構成と移行](docs/REPOSITORY_LAYOUT.ja.md) を参照してください．
 
 ## すぐに試す
 
@@ -40,7 +40,7 @@ Linux（Debian/Ubuntu系）でTesterを起動：
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.3.3 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.4.0 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -76,7 +76,7 @@ NuGetはGitHub Release配布で，NuGet.orgには公開していません．Spee
 [API利用例](docs/QUICKSTART.ja.md#net-nuget) にパッケージ取得・参照コマンドがあります．AECだけならネットワークや音声デバイスなしで使用できます．
 
 ```csharp
-using MotionAI.DotNet;
+using VoiceEngine.Core.Audio;
 
 var aec = new AcousticEchoCanceller();
 var reference = new float[aec.ReferenceHistorySamples];
@@ -85,14 +85,14 @@ var output = new float[mic.Length];
 aec.Process(reference, mic, output);
 ```
 
-実際には10 msごとに時刻の揃った再生参照履歴を渡します．音声対話の組み込みは `UChatEngine` と各アダプターを利用してください．
+実際には10 msごとに時刻の揃った再生参照履歴を渡します．音声対話の組み込みは `RealtimeEngine` と各アダプターを利用してください．
 
 ### Unityへの組み込み
 
 Package Manager → Add package from git URL：
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.3
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.0
 ```
 
 [最小MonoBehaviour・設定例](docs/QUICKSTART.ja.md#unity) · [StereoKit](docs/QUICKSTART.ja.md#stereokit)．VoiceEngineを同梱した旧MotionAI UPMと同時に導入しないでください．

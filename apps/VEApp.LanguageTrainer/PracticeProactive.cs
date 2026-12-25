@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using VoiceEngine.ConversationShared;
 using static VoiceEngine.LanguagePractice.PracticeDialogueClient;
 using static VoiceEngine.Speech.SpeechHttp;
@@ -12,9 +12,9 @@ public sealed partial class PracticeView
     CancellationTokenSource? proactiveLife;
     static double Now=>Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
     void CancelProactive()=>proactiveLife?.Cancel();
-    bool SafeForProactive(UChatEngine e)
+    bool SafeForProactive(RealtimeEngine e)
         =>e.Connected&&!settingsVisible&&!transitioning&&!speaking&&!userMuted&&!e.MicMuted&&!e.Busy&&!e.InputPending&&!e.PlaybackActive&&!HasPendingResponse(e)&&captureBuffer?.State.Frames==0;
-    void PollProactive(UChatEngine e)
+    void PollProactive(RealtimeEngine e)
     {
         if(practiceSession is not {} options||speechActivity is not {} activity)return;
         if(e.InputPending)conversationController.InputStarted(Now);
@@ -25,7 +25,7 @@ public sealed partial class PracticeView
             if(trigger is {} value)_=GenerateProactive(e,options,activity,value,activity.Revision,e.ResponseSnapshot);
         }
     }
-    async Task GenerateProactive(UChatEngine e,PracticeOptions options,PracticeSpeechActivity activity,PracticeTrigger trigger,long revision,UChatResponseSnapshot observed)
+    async Task GenerateProactive(RealtimeEngine e,PracticeOptions options,PracticeSpeechActivity activity,PracticeTrigger trigger,long revision,RealtimeResponseSnapshot observed)
     {
         CancelEnrichment();
         using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime!.Token);proactiveLife=request;

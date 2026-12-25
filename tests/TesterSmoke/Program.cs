@@ -1,7 +1,7 @@
 using System.Text;
 using VoiceEngine.Desktop;
 using VoiceEngine.Tester;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 static void Require(bool ok,string msg){if(!ok)throw new Exception(msg);}
 const string sampleQuality="ERLE 29.8 dB（雑音補正参考 20.3 dB） / 遅延 68.8 ms / 相関 0.52\nVAD感度 0.55 / 先読み 80 ms / 最終PCMの発話保持 45% / エコー漏れ 0% / 冒頭欠落 170 ms（合成評価）";
 string? Grade(string report)=>SetupQuality.Overall(SetupQuality.Rows(report));
@@ -16,7 +16,7 @@ Require(tableRows.Skip(4).All(r=>r.Grade==""),"supplementary values never graded
 Require(SetupQuality.Rows("").All(r=>r.Value=="—"&&r.Grade==""),"missing saved result stays unknown");
 Require(SetupQuality.Rows(sampleQuality.Replace("45%","145%"))[1].Value=="—","out of range metric not graded");
 Require(SetupQuality.SavedReport("未調整：音声自動調整をおすすめします．")==""&&SetupQuality.SavedReport("保存済み：2026-12-23 12:00\n遅延 42 ms / VAD 0.50 / 先読み 0 ms\n"+sampleQuality)==sampleQuality,"saved report separated from tuning metadata");
-var monitor=new AudioMonitor();var processor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex){Monitor=monitor};
+var monitor=new AudioMonitor();var processor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex){Monitor=monitor};
 var reference=new float[240];var pcm=new byte[480];for(int i=0;i<240;i++){reference[i]=.1f;short v=(short)(1000*Math.Sin(i*.15));pcm[i*2]=(byte)v;pcm[i*2+1]=(byte)(v>>8);}
 processor.RequestLiveTuning(new AudioLiveTuning(.3f,true,true,false));processor.WriteRender(reference,240,0,true);processor.BeginCapture(0);processor.ProcessCapture(pcm);
 var snapshot=monitor.Snapshot();Require(snapshot.Frames.Length==1,"monitor frame");Require(Math.Abs(snapshot.Frames[0].Sensitivity-.3)<1e-5,"live tuning");Require(snapshot.Envelope.GetLength(0)==4&&snapshot.Envelope.GetLength(1)==20,"four channels");Require(Math.Abs(snapshot.Envelope[1,0,1]-.1)<1e-5,"reference monitor");
@@ -38,8 +38,8 @@ Require(monitor.RecentEvents().Any(e=>e.Name=="Gateway speech_started"&&e.Timest
 processor.BeginCapture(0);processor.ProcessCapture(new byte[480]);
 var reset=monitor.Snapshot();Require(reset.TimelineResets==1&&reset.Frames.Length==1&&reset.MissingSamples==0,"backward reanchor starts new timeline");
 // Monitoring must not change the actual PCM. Run both bridges on identical input.
-var plain=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex);
-var observed=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex){Monitor=new AudioMonitor()};
+var plain=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex);
+var observed=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex){Monitor=new AudioMonitor()};
 var rng=new Random(557);var render=new float[240];var raw=new byte[480];
 for(int f=0;f<1010;f++){
     rng.NextBytes(raw);for(int j=0;j<render.Length;j++)render[j]=(float)(rng.NextDouble()*.2-.1);
@@ -52,7 +52,7 @@ string dir=Path.Combine(Path.GetTempPath(),"voiceengine-test-"+Guid.NewGuid().To
 try{
     string stem=Path.Combine(dir,"test"),outPath=stem+"-replay.wav";
     void Wave(string path,short v){using var w=new BinaryWriter(File.Create(path));w.Write(Encoding.ASCII.GetBytes("RIFF"));w.Write(36+4800);w.Write(Encoding.ASCII.GetBytes("WAVEfmt "));w.Write(16);w.Write((short)1);w.Write((short)1);w.Write(24000);w.Write(48000);w.Write((short)2);w.Write((short)16);w.Write(Encoding.ASCII.GetBytes("data"));w.Write(4800);for(int i=0;i<2400;i++)w.Write(v);}
-    Wave(stem+"-mic.wav",500);Wave(stem+"-ref.wav",0);var config=new UChatSettings();var m=new AudioMonitor();TraceReplay.Run(stem,outPath,config,m);Require(TraceReplay.ReadTraceWave(outPath).Length==2400,"replay length");Require(m.Snapshot().Frames.Length==10,"replay monitor");
+    Wave(stem+"-mic.wav",500);Wave(stem+"-ref.wav",0);var config=new RealtimeSettings();var m=new AudioMonitor();TraceReplay.Run(stem,outPath,config,m);Require(TraceReplay.ReadTraceWave(outPath).Length==2400,"replay length");Require(m.Snapshot().Frames.Length==10,"replay monitor");
     bool refused=false;try{TraceReplay.Run(stem,outPath,config);}catch(IOException){refused=true;}Require(refused,"no overwrite");
 }finally{Directory.Delete(dir,true);}
 // Default selection and pactl parsing: no audio hardware or OS volume writes.
@@ -64,7 +64,7 @@ Require(PulseAudioVolume.ParseChannelPercents("Volume: front-left: 25943 / 40% /
 bool invalidVolume=false;try{PulseAudioVolume.ParseChannelPercents("unexpected output");}catch(FormatException){invalidVolume=true;}Require(invalidVolume,"invalid pactl output refused");
 // Idle offline level check uses the same pre-AEC MIC/REF monitor, without recording or network.
 var previewDiagnostic=new AudioDiagnostic();var previewMonitor=new AudioMonitor();
-var previewProcessor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex){Diagnostic=previewDiagnostic,Monitor=previewMonitor};
+var previewProcessor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex){Diagnostic=previewDiagnostic,Monitor=previewMonitor};
 var previewPcm=new byte[480];var previewRef=Enumerable.Repeat(.125f,240).ToArray();
 for(int i=0;i<240;i++){previewPcm[2*i]=0;previewPcm[2*i+1]=16;} // PCM16 +4096 = 0.125
 var previewOriginal=(byte[])previewPcm.Clone();

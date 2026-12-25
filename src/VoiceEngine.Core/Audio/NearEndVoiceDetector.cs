@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 /// <summary>Lightweight, echo-aware near-end activity score, not a server VAD or a probability.
 /// Consumes the frozen linear residual before suppression. 30 ms history, 10 ms hop,

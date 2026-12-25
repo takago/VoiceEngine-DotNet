@@ -6,8 +6,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.Interactivity;
-using MotionAI.DotNet;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Audio;
+using VoiceEngine.Core.Realtime;
 using VoiceEngine.Desktop;
 
 namespace VoiceEngine.Tester;
@@ -28,7 +28,7 @@ public sealed partial class TesterWindow : Window
     readonly TabControl tabs=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(100)};
     readonly string directory=Path.GetFullPath(Environment.GetEnvironmentVariable("VOICEENGINE_TESTER_PROFILE_DIR")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VoiceEngine","aec"));
-    UChatEngine? engine;DesktopAudio? audio;AudioMonitor? monitor;UChatSettings config=new();string lastProfile="",lastProfileDevice="";bool working,paused,closing,closeRequested,closeInProgress;
+    RealtimeEngine? engine;DesktopAudio? audio;AudioMonitor? monitor;RealtimeSettings config=new();string lastProfile="",lastProfileDevice="";bool working,paused,closing,closeRequested,closeInProgress;
     readonly CancellationTokenSource closeCancellation=new();
     SessionKind session;
     bool Offline=>session is SessionKind.Preview or SessionKind.Mic or SessionKind.Speaker or SessionKind.Setup;
@@ -36,7 +36,7 @@ public sealed partial class TesterWindow : Window
     readonly Process process=Process.GetCurrentProcess();
     public TesterWindow()
     {
-        Title="VE App. Tester — v0.3.3";Width=1220;Height=850;MinWidth=760;MinHeight=620;
+        Title="VE App. Tester — v0.4.0";Width=1220;Height=850;MinWidth=760;MinHeight=620;
         var header=Stack(refresh,Label("入力"),input,Label("出力"),output,connect,disconnect);header.Orientation=Orientation.Horizontal;header.Spacing=8;
         tabs.Items.Add(new TabItem{Header="モニター",Content=MonitorPanel()});tabs.Items.Add(new TabItem{Header="接続・パラメータ",Content=Scroll(SettingsPanel())});tabs.Items.Add(new TabItem{Header="音声調整",Content=AudioSetupPanel()});tabs.Items.Add(new TabItem{Header="診断・再現試験",Content=Scroll(Stack(Label("録音は明示的に有効化して接続してください．最後の60秒を保存します．"),saveTrace,skipProfile,Label("この設定は次のAEC会話接続1回だけ有効です．保存ファイルは変更せず，未調整時と同じ半二重保護を維持します．"),coreStatus,eventText,Label("診断WAVの共通stemを入力してください．再現試験はネットワークに接続しません．"),stem,replay,replayText))});
         var root=new Grid{RowDefinitions=new RowDefinitions("Auto,Auto,*,Auto"),Margin=new Thickness(12)};Add(root,header,0);Add(root,status,1);Add(root,tabs,2);Add(root,performance,3);Content=root;
@@ -55,10 +55,10 @@ public sealed partial class TesterWindow : Window
     static void Add(Grid g,Control c,int row){Grid.SetRow(c,row);g.Children.Add(c);}
     Control MonitorPanel(){var g=new Grid{RowDefinitions=new RowDefinitions("Auto,*,*,*,*,Auto,Auto,100,Auto"),Margin=new Thickness(4)};var bar=Stack(Label("最大表示秒数"),seconds,pause,mute,stopReply);bar.Orientation=Orientation.Horizontal;Add(g,bar,0);for(int i=0;i<4;i++){var r=new Grid{ColumnDefinitions=new ColumnDefinitions("205,*")};r.Children.Add(waveLabels[i]);Grid.SetColumn(waves[i],1);r.Children.Add(waves[i]);Add(g,r,i+1);}var timeline=new Grid{ColumnDefinitions=new ColumnDefinitions("205,*")};timeline.Children.Add(FlagsView.CreateLegend());Grid.SetColumn(flags,1);timeline.Children.Add(flags);Add(g,timeline,5);Add(g,Stack(timeAxis,metrics,transport),6);dialogScroll.Content=dialog;Add(g,dialogScroll,7);var msg=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};msg.Children.Add(message);Grid.SetColumn(send,1);msg.Children.Add(send);Add(g,msg,8);return g;}
     Control SettingsPanel()=>Stack(Label("接続先・認証（APIキーは非表示）"),url,model,key,voice,instructions,extensions,Label("音声モード"),mode,autoTune,nearVad,hold,logging,record,Label("Near-end VAD感度"),sensitivity,Label("先読み ms（既定200・再接続）"),lookahead,Label("AEC taps（再接続・再調整が必要な場合あり）"),taps,Label("最大遅延 ms（再接続・再調整が必要な場合あり）"),delay,Label("サーバVAD閾値（再接続）"),vadThreshold,Label("サーバVAD無音判定 ms（再接続）"),silence,Label("TTS設定ファイル"),ttsPath,apply,activeTuning,saveSettings,Label("既存のMotionAI設定は変更しません．保存先は settings.local.json です．"));
-    void LoadConfig(){try{string path=File.Exists("settings.local.json")?"settings.local.json":"settings.json";if(File.Exists(path)){using var doc=JsonDocument.Parse(File.ReadAllText(path));var root=doc.RootElement;if(root.TryGetProperty("chat",out var c))root=c;config=root.Deserialize<UChatSettings>()??new();}}catch{status.Text="設定ファイルを読み込めません．";}url.Text=config.Url;model.Text=config.Model;key.Text=config.ApiKey;voice.Text=config.Voice;instructions.Text=config.Instructions;mode.SelectedItem=config.ClientInternal.AudioMode;autoTune.IsChecked=config.AecAutoTune;nearVad.IsChecked=config.AecNearEndVadEnabled;hold.IsChecked=config.AecHoldAdaptationOnDoubleTalk;logging.IsChecked=config.AecLogEvents;record.IsChecked=config.AecRecordWav;extensions.IsChecked=config.GatewayExtensions;sensitivity.Text=F(config.AecNearEndVadSensitivity);lookahead.Text=F(config.AecOnsetLookaheadMs);taps.Text=F(config.AecTaps);delay.Text=F(config.AecMaxDelayMs);vadThreshold.Text=F(config.VadThreshold);silence.Text=F(config.SilenceDurationMs);ttsPath.Text=Path.GetFullPath("audio-setup-tts.json");}
+    void LoadConfig(){try{string path=File.Exists("settings.local.json")?"settings.local.json":"settings.json";if(File.Exists(path)){using var doc=JsonDocument.Parse(File.ReadAllText(path));var root=doc.RootElement;if(root.TryGetProperty("chat",out var c))root=c;config=root.Deserialize<RealtimeSettings>()??new();}}catch{status.Text="設定ファイルを読み込めません．";}url.Text=config.Url;model.Text=config.Model;key.Text=config.ApiKey;voice.Text=config.Voice;instructions.Text=config.Instructions;mode.SelectedItem=config.ClientInternal.AudioMode;autoTune.IsChecked=config.AecAutoTune;nearVad.IsChecked=config.AecNearEndVadEnabled;hold.IsChecked=config.AecHoldAdaptationOnDoubleTalk;logging.IsChecked=config.AecLogEvents;record.IsChecked=config.AecRecordWav;extensions.IsChecked=config.GatewayExtensions;sensitivity.Text=F(config.AecNearEndVadSensitivity);lookahead.Text=F(config.AecOnsetLookaheadMs);taps.Text=F(config.AecTaps);delay.Text=F(config.AecMaxDelayMs);vadThreshold.Text=F(config.VadThreshold);silence.Text=F(config.SilenceDurationMs);ttsPath.Text=Path.GetFullPath("audio-setup-tts.json");}
     static string F(object x)=>Convert.ToString(x,CultureInfo.InvariantCulture)??"";
     static int Int(TextBox b)=>int.Parse(b.Text??"",CultureInfo.InvariantCulture);static float Float(TextBox b)=>float.Parse(b.Text??"",CultureInfo.InvariantCulture);
-    UChatSettings ReadConfig(){var c=config.WithAudioMode(config.AudioMode);c.Url=url.Text??"";c.Model=model.Text??"";c.ApiKey=key.Text??"";c.Voice=voice.Text??"";c.Instructions=instructions.Text??"";c.ClientInternal.AudioMode=(string?)mode.SelectedItem??"aecFullDuplex";c.AecAutoTune=autoTune.IsChecked==true;c.AecNearEndVadEnabled=nearVad.IsChecked==true;c.AecHoldAdaptationOnDoubleTalk=hold.IsChecked==true;c.AecLogEvents=logging.IsChecked==true;c.AecRecordWav=record.IsChecked==true;c.GatewayExtensions=extensions.IsChecked==true;c.AecNearEndVadSensitivity=Float(sensitivity);c.AecOnsetLookaheadMs=Int(lookahead);c.AecTaps=Int(taps);c.AecMaxDelayMs=Int(delay);c.VadThreshold=Float(vadThreshold);c.SilenceDurationMs=Int(silence);if(!float.IsFinite(c.AecNearEndVadSensitivity)||c.AecNearEndVadSensitivity<0||c.AecNearEndVadSensitivity>1||c.AecOnsetLookaheadMs<0||c.AecOnsetLookaheadMs>1000||c.AecOnsetLookaheadMs%10!=0||c.AecTaps<128||c.AecTaps>4096||c.AecMaxDelayMs<20||c.AecMaxDelayMs>500)throw new FormatException("AEC設定の範囲外");return c;}
+    RealtimeSettings ReadConfig(){var c=config.WithAudioMode(config.AudioMode);c.Url=url.Text??"";c.Model=model.Text??"";c.ApiKey=key.Text??"";c.Voice=voice.Text??"";c.Instructions=instructions.Text??"";c.ClientInternal.AudioMode=(string?)mode.SelectedItem??"aecFullDuplex";c.AecAutoTune=autoTune.IsChecked==true;c.AecNearEndVadEnabled=nearVad.IsChecked==true;c.AecHoldAdaptationOnDoubleTalk=hold.IsChecked==true;c.AecLogEvents=logging.IsChecked==true;c.AecRecordWav=record.IsChecked==true;c.GatewayExtensions=extensions.IsChecked==true;c.AecNearEndVadSensitivity=Float(sensitivity);c.AecOnsetLookaheadMs=Int(lookahead);c.AecTaps=Int(taps);c.AecMaxDelayMs=Int(delay);c.VadThreshold=Float(vadThreshold);c.SilenceDurationMs=Int(silence);if(!float.IsFinite(c.AecNearEndVadSensitivity)||c.AecNearEndVadSensitivity<0||c.AecNearEndVadSensitivity>1||c.AecOnsetLookaheadMs<0||c.AecOnsetLookaheadMs>1000||c.AecOnsetLookaheadMs%10!=0||c.AecTaps<128||c.AecTaps>4096||c.AecMaxDelayMs<20||c.AecMaxDelayMs>500)throw new FormatException("AEC設定の範囲外");return c;}
     void SaveConfig(){var c=ReadConfig();var p=Path.GetFullPath("settings.local.json");var tmp=p+"."+Guid.NewGuid().ToString("N")+".tmp";try{var options=new FileStreamOptions{Mode=FileMode.CreateNew,Access=FileAccess.Write};if(!OperatingSystem.IsWindows())options.UnixCreateMode=UnixFileMode.UserRead|UnixFileMode.UserWrite;using(var stream=new FileStream(tmp,options))JsonSerializer.Serialize(stream,c,new JsonSerializerOptions{WriteIndented=true});File.Move(tmp,p,true);status.Text="settings.local.json に保存しました．";}finally{if(File.Exists(tmp))File.Delete(tmp);}}
     void Refresh(){if(engine!=null||working)return;Safe(()=>{var d=DesktopAudio.Devices();var ins=d.Where(x=>x.InputChannels>0).ToArray();var outs=d.Where(x=>x.OutputChannels>0).ToArray();input.ItemsSource=ins;output.ItemsSource=outs;var selected=PulseAudioVolume.SelectInitial(d,OperatingSystem.IsLinux());input.SelectedItem=selected.Input;output.SelectedItem=selected.Output;status.Text=$"デバイス {ins.Length} 入力 / {outs.Length} 出力";});}
     void Safe(Action action){try{action();}catch(Exception ex){status.Text=Error(ex);}}
@@ -84,22 +84,22 @@ public sealed partial class TesterWindow : Window
     async Task Start(SessionKind kind){
         if(!Access.Idle||engine!=null)return;
         bool calibration=kind!=SessionKind.Conversation,preview=kind==SessionKind.Preview,deviceStarted=false;
-        working=true;Buttons();UChatEngine? e=null;DesktopAudio? a=null;
+        working=true;Buttons();RealtimeEngine? e=null;DesktopAudio? a=null;
         try{
             if(calibration){
                 if(!preview){ClearResultComparison();ForgetLocalDiagnostic();ClearSetupReading();setupText.Text="音声デバイスを開始しています．";}
                 ClearSetupWaves();
             }
             // Raw local level/mic/speaker tests do not depend on Realtime or AEC form fields.
-            var c=calibration&&kind!=SessionKind.Setup?new UChatSettings():ReadConfig();
-            if(calibration)c=c.WithAudioMode(UChatAudioMode.AecFullDuplex);else c.Endpoint();
+            var c=calibration&&kind!=SessionKind.Setup?new RealtimeSettings():ReadConfig();
+            if(calibration)c=c.WithAudioMode(RealtimeAudioMode.AecFullDuplex);else c.Endpoint();
             var i=input.SelectedItem as DesktopDevice??throw new InvalidOperationException("入力デバイスを選択してください．");
             var o=output.SelectedItem as DesktopDevice??throw new InvalidOperationException("出力デバイスを選択してください．");
             if(!i.Host.Equals(o.Host,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("入力と出力は同じHost APIのデバイスを選択してください．");
             string tts=ttsPath.Text??"";
             if(OperatingSystem.IsWindows())Directory.CreateDirectory(directory);else {Directory.CreateDirectory(directory,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);File.SetUnixFileMode(directory,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);}
-            var mon=new AudioMonitor();e=new UChatEngine(c);e.AudioProcessing.Monitor=mon;if(calibration)e.AudioProcessing.Diagnostic=new AudioDiagnostic();a=new DesktopAudio(e);var localA=a;
-            bool bypass=!calibration&&c.AudioMode==UChatAudioMode.AecFullDuplex&&skipProfile.IsChecked==true;
+            var mon=new AudioMonitor();e=new RealtimeEngine(c);e.AudioProcessing.Monitor=mon;if(calibration)e.AudioProcessing.Diagnostic=new AudioDiagnostic();a=new DesktopAudio(e);var localA=a;
+            bool bypass=!calibration&&c.AudioMode==RealtimeAudioMode.AecFullDuplex&&skipProfile.IsChecked==true;
             await Task.Run(()=>localA.Start(i.Index,o.Index,directory,bypass));deviceStarted=true;
             closeCancellation.Token.ThrowIfCancellationRequested();
             if(calibration){var diag=e.AudioProcessing.Diagnostic!;if(kind==SessionKind.Setup)diag.BeginSetup(tts,c,true);else if(!preview&&!diag.Start(DiagnosticKind(kind)))throw new InvalidOperationException("診断開始失敗");}
@@ -121,7 +121,7 @@ public sealed partial class TesterWindow : Window
             status.Text=failure;if(calibration)setupText.Text=failure;
         }finally{working=false;Buttons();}
     }
-    static async Task ReleaseSession(DesktopAudio? a,UChatEngine? e,bool retainSetup)
+    static async Task ReleaseSession(DesktopAudio? a,RealtimeEngine? e,bool retainSetup)
     {
         try{
             await Task.Run(()=>{
@@ -169,7 +169,7 @@ public sealed partial class TesterWindow : Window
         skipProfile.IsEnabled=connect.IsEnabled=refresh.IsEnabled=input.IsEnabled=output.IsEnabled=access.SwitchDevice;
         disconnect.IsEnabled=!working&&!closeRequested&&engine!=null&&!Offline;
         saveTrace.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.TraceEnabled==true;
-        apply.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.Mode==UChatAudioMode.AecFullDuplex&&!Offline;
+        apply.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.Mode==RealtimeAudioMode.AecFullDuplex&&!Offline;
         retry.IsEnabled=!working&&!closeRequested&&engine?.AudioProcessing.Diagnostic?.Setup?.CanRetryStage==true;
         saveDiagnostic.IsEnabled=!working&&!volumeWriteRunning&&!localCommandPending&&!closeRequested&&CanSaveLocalDiagnostic;
         send.IsEnabled=stopReply.IsEnabled=mute.IsEnabled=!working&&!closeRequested&&engine?.Connected==true;
@@ -209,7 +209,7 @@ public sealed partial class TesterWindow : Window
         }
         if(engine is { } e){
             coreStatus.Text=e.AudioProcessing.Status;
-            if(e.AudioProcessing.Mode!=UChatAudioMode.AecFullDuplex)metrics.Text="AEC無効モード：4波形モニターはAECモードで有効です．";
+            if(e.AudioProcessing.Mode!=RealtimeAudioMode.AecFullDuplex)metrics.Text="AEC無効モード：4波形モニターはAECモードで有効です．";
             if(!Offline&&!e.Connected&&!working){await StopAfterFault("Realtimeセッション終了",false);return;}
             UpdateDialog($"ユーザ：{e.UserText}\nAI：{e.AssistantText}");
             if(Offline&&session!=SessionKind.Preview&&e.AudioProcessing.Diagnostic is { } d){UpdateSetupView(d);if(!working&&await AdvanceLocalTest(d))return;}

@@ -3,7 +3,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 
 namespace VoiceEngine.Tester;
 

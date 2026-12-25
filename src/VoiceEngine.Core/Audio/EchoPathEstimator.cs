@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 internal static class EchoPathEstimator
 {

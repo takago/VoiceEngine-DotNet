@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 // Device estimates include encoder carry. Monotonic sample timeline is distinct from network playback state.
 internal sealed class CaptureSampleClock

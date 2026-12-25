@@ -1,9 +1,10 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 using System.IO;
 using System.Text.Json;
 using System.Collections.Generic;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 // Allocated only on explicit opt-in. Capture writes frames; transport writes events; save snapshots before disk I/O.
 // The four channels share a processing timestamp. Final PCM is delayed by lookahead.

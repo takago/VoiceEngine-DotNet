@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using VoiceEngine.ConversationShared;
 using static VoiceEngine.ConversationUi.ConversationUi;
 using static VoiceEngine.LanguagePractice.PracticeDialogueClient;

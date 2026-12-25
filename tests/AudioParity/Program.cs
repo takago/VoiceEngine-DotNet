@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using MotionAI.DotNet;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Audio;
+using VoiceEngine.Core.Realtime;
 
 // The verification wrapper substitutes the v0.9.11 load-only API in its baseline copy.
 // Same machine/runtime only: SIMD/floating-point implementations can differ between platforms.
@@ -12,8 +12,8 @@ try{
     foreach(int setup in new[]{1}){
         var weights=new float[Taps];weights[Taps-1-(Lag-Delay)]=.30f;
         var profile=new AecProfile{Taps=Taps,MaxDelaySamples=7200,Delay=Delay,PeakLag=Lag,NoisePower=1e-7,VoicePower=.001,Weights=weights,SetupVersion=setup,SetupVadSensitivity=.55f,SetupLookaheadMs=300};
-        File.WriteAllText(UChatAudioProcessor.SetupProfilePath(directory,"test"),JsonSerializer.Serialize(profile));
-        var processor=new UChatAudioProcessor(UChatAudioMode.AecFullDuplex,onsetLookaheadMs:300,nearEndVadSensitivity:.55f);
+        File.WriteAllText(RealtimeAudioProcessor.SetupProfilePath(directory,"test"),JsonSerializer.Serialize(profile));
+        var processor=new RealtimeAudioProcessor(RealtimeAudioMode.AecFullDuplex,onsetLookaheadMs:300,nearEndVadSensitivity:.55f);
         processor.LoadAudioSetup(directory,"test");
         if(processor.ProfileLoadFailed)throw new Exception("profile must load silently");
         var rng=new Random(541);var render=new float[Frames*Frame];var mic=new float[Frame];var reference=new float[Frame];var pcm=new byte[Frame*2];

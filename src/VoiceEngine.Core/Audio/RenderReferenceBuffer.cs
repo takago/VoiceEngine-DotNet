@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 /// <summary>Timestamped render history in 24 kHz samples. The render callback writes; capture reads an atomic window.</summary>
 internal sealed class RenderReferenceBuffer

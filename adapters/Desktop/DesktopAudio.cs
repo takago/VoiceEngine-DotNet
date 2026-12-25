@@ -1,5 +1,5 @@
-using MotionAI.DotNet;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Audio;
+using VoiceEngine.Core.Realtime;
 using System.Runtime.InteropServices;
 
 namespace VoiceEngine.Desktop;
@@ -10,7 +10,7 @@ public sealed unsafe class DesktopAudio : IDisposable
     const int MaxFrames=4096, CaptureSlots=32, PlaySlots=8;
     static readonly object nativeGate=new();
     static bool leased;
-    readonly UChatEngine chat;
+    readonly RealtimeEngine chat;
     readonly Pa.Callback callback;
     readonly CapturePacket[] capture=Enumerable.Range(0,CaptureSlots).Select(_=>new CapturePacket()).ToArray();
     readonly PlayPacket[] play=Enumerable.Range(0,PlaySlots).Select(_=>new PlayPacket()).ToArray();
@@ -31,7 +31,7 @@ public sealed unsafe class DesktopAudio : IDisposable
     public int QueuedPlaybackPackets=>Math.Max(0,Volatile.Read(ref playWrite)-Volatile.Read(ref playRead));
     public string ProfilePath {get;private set;}="";
     public string DeviceDescription {get;private set;}="";
-    public DesktopAudio(UChatEngine engine){chat=engine;callback=OnAudio;}
+    public DesktopAudio(RealtimeEngine engine){chat=engine;callback=OnAudio;}
     public static DesktopDevice[] Devices()
     {
         lock(nativeGate){if(leased)throw new InvalidOperationException("Disconnect audio first");Pa.Check(Pa.Pa_Initialize());try{
@@ -54,7 +54,7 @@ public sealed unsafe class DesktopAudio : IDisposable
             string inputName=Marshal.PtrToStringUTF8(a.Name)??"input",outputName=Marshal.PtrToStringUTF8(b.Name)??"output";
             DeviceDescription=$"{Pa.Host(a.HostApi)} | {inputName} -> {outputName} | {rate} Hz / {inChannels}:{outChannels} ch";
             string key=$"PortAudio|{Pa.Host(a.HostApi)}|{inputName}|{outputName}|{rate}|{inChannels}|{outChannels}|callback-clock-v1";
-            ProfilePath=UChatAudioProcessor.SetupProfilePath(directory,key);
+            ProfilePath=RealtimeAudioProcessor.SetupProfilePath(directory,key);
             if(chat.AudioProcessing.Diagnostic is { } diag){diag.SetDevice(inputName,DeviceDescription);diag.SetSetupProfile(ProfilePath);}else chat.LoadAudioSetup(directory,key,skipSavedProfile);
             Pa.Check(Pa.Pa_OpenStream(out stream,ref pa,ref pb,rate,new CULong((uint)(rate/100)),new CULong(0u),callback,IntPtr.Zero));
             Pa.Check(Pa.Pa_StartStream(stream));started=true;
@@ -83,7 +83,7 @@ public sealed unsafe class DesktopAudio : IDisposable
         // Release completed slot immediately, including at exact callback boundaries.
         if(pr<Volatile.Read(ref playWrite)&&playOffset>=play[pr%PlaySlots].Count*ratio){playOffset=0;Volatile.Write(ref playRead,++pr);}
         if(renderExpected&&missing>0)Interlocked.Add(ref underrunFrames,missing);
-        if(packet!=null){long now=UChatAudioProcessor.NowSamples;double adc=time->Adc-time->Current,dac=time->Dac-time->Current;
+        if(packet!=null){long now=RealtimeAudioProcessor.NowSamples;double adc=time->Adc-time->Current,dac=time->Dac-time->Current;
             packet.Adc=now+(long)(double.IsFinite(adc)&&Math.Abs(adc)<2?adc*24000:-n*24000.0/rate);
             packet.Dac=now+(long)(double.IsFinite(dac)&&Math.Abs(dac)<2?dac*24000:n*24000.0/rate);
             packet.Count=n;packet.Generation=gen;Volatile.Write(ref capWrite,w+1);
@@ -98,7 +98,7 @@ public sealed unsafe class DesktopAudio : IDisposable
                 if(callbackFailed)throw new IOException("PortAudio callback: unsupported frame size or missing timing information");
                 int active=Pa.Pa_IsStreamActive(stream);Pa.Check(active);
                 if(active==0)throw new IOException("PortAudio stream stopped unexpectedly");
-                int current=chat.Audio.Epoch;if(current!=epoch){epoch=current;Interlocked.Increment(ref generation);chat.AudioProcessing.DiscardFutureRender(UChatAudioProcessor.NowSamples);renderEnd=long.MinValue;}
+                int current=chat.Audio.Epoch;if(current!=epoch){epoch=current;Interlocked.Increment(ref generation);chat.AudioProcessing.DiscardFutureRender(RealtimeAudioProcessor.NowSamples);renderEnd=long.MinValue;}
                 // Bound app-side playback buffering to two 20 ms packets.
                 int pw=playWrite;if(pw-Volatile.Read(ref playRead)<2){int readEpoch=epoch;int n=diag!=null?diag.Read(audio):chat.Audio.Read(audio,out readEpoch);
                     if(n>0&&(diag!=null||readEpoch==chat.Audio.Epoch)){var p=play[pw%PlaySlots];Array.Copy(audio,p.Samples,n);p.Count=n;p.Generation=Volatile.Read(ref generation);Volatile.Write(ref playWrite,pw+1);if(diag==null)chat.MarkAudioDelivered(n,.12,readEpoch);}}

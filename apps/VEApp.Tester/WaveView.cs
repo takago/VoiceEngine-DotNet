@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Layout;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 
 namespace VoiceEngine.Tester;
 internal sealed class WaveView : Control

@@ -1,14 +1,11 @@
-# VoiceEngine-DotNet v0.3.3
+# VoiceEngine-DotNet v0.4.0 — development candidate
 
-Repository organization and maintenance release; no new conversation or DSP features.
+Breaking C# API naming migration. No intentional changes to DSP, audio algorithms, transport events, JSON settings or audio profile storage. All consumers must be recompiled against the new namespaces and type names.
 
-- Align executable application directories and project filenames with `VEApp.*` names. Move app-only shared source to `shared/`.
-- Preserve assembly names, root namespaces, Android IDs, resource URIs, settings and existing make targets.
-- Update documentation, build references and structural audit.
-- Update library/UPM version to 0.3.3; Android app versions: Chat and BasicChat 0.3.3, KonnyakuTalk 0.2.2, LanguageTrainer 0.2.1.
+- `VoiceEngine.Core.Audio` and `VoiceEngine.Core.Realtime` replace the old MotionAI namespaces.
+- Unity and StereoKit adapter namespaces are `VoiceEngine.Unity` and `VoiceEngine.StereoKit`.
+- UChat types become Realtime types; test project `RealtimeSmoke` replaces `UChatSmoke`.
+- Maintain NuGet/UPM package IDs, Unity assembly name, Android application IDs, existing app settings and signing requirements.
+- Android version codes increase; display versions are aligned to 0.4.0.
 
-APK updates require the same signing key. Android APKs are built locally; NuGet packages are GitHub Release assets, not NuGet.org publication.
-
-Unity UPM: `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.3`. Do not combine with MotionAI packages embedding VoiceEngine.
-
-[日本語README](https://github.com/takago/VoiceEngine-DotNet/blob/v0.3.3/README.ja.md) · [Repository layout](https://github.com/takago/VoiceEngine-DotNet/blob/v0.3.3/docs/REPOSITORY_LAYOUT.md) · [LanguageTrainer](https://github.com/takago/VoiceEngine-DotNet/blob/v0.3.3/docs/LANGUAGE_TRAINER.ja.md)
+See [API migration](docs/API-MIGRATION-v040.md). Validate all desktop/Android builds, distribution packages, Unity Editor and device operation before release.

@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 // An applied profile is validated for the current audio setup format.
 // Only the capture owner may load a profile into a filter.

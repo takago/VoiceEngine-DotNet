@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
-// Single ordered queue; all access is owned by UChatEngine.gate.
+// Single ordered queue; all access is owned by RealtimeEngine.gate.
 // Never drop/reorder control events. Audio overflow drops the oldest queued PCM.
 internal sealed class RealtimeSendQueue
 {

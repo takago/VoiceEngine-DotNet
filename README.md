@@ -32,7 +32,7 @@ LanguageTrainer initiates conversation with questions and offers hints or new to
 - `src/` and `adapters/` — reusable libraries and platform adapters.
 - `tests/`, `tools/`, `mk/`, `docs/` — tests, build tooling and documentation.
 
-Existing assembly names, namespaces, Android application IDs, settings files and make targets are retained. See [repository layout and migration](docs/REPOSITORY_LAYOUT.md).
+Assembly names, Android application IDs, settings files and make targets are retained. v0.4.0 changes the public C# namespaces and UChat type names; see [API migration](docs/API-MIGRATION-v040.md). See [repository layout and migration](docs/REPOSITORY_LAYOUT.md).
 
 ## Quick start
 
@@ -40,7 +40,7 @@ Launch Tester on Debian/Ubuntu-based Linux:
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.3.3 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.4.0 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -76,7 +76,7 @@ NuGet files are GitHub release assets, not published on NuGet.org. Speech does n
 See [package download and reference commands](docs/QUICKSTART.md#net-nuget). Minimal offline AEC example:
 
 ```csharp
-using MotionAI.DotNet;
+using VoiceEngine.Core.Audio;
 
 var aec = new AcousticEchoCanceller();
 var reference = new float[aec.ReferenceHistorySamples];
@@ -85,14 +85,14 @@ var output = new float[mic.Length];
 aec.Process(reference, mic, output);
 ```
 
-Supply time-aligned playback reference history for each 10 ms frame in real use. For voice chat, use `UChatEngine` and the appropriate audio adapter.
+Supply time-aligned playback reference history for each 10 ms frame in real use. For voice chat, use `RealtimeEngine` and the appropriate audio adapter.
 
 ### Integrate with Unity
 
 Package Manager → Add package from git URL:
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.3.3
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.0
 ```
 
 [Minimal MonoBehaviour and settings](docs/QUICKSTART.md#unity) · [StereoKit](docs/QUICKSTART.md#stereokit). Do not combine with older MotionAI UPM packages embedding VoiceEngine.

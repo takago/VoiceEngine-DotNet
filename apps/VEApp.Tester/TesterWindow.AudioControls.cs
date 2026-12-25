@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using VoiceEngine.Desktop;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 
 namespace VoiceEngine.Tester;
 
@@ -126,7 +126,7 @@ public sealed partial class TesterWindow
         previewRetryRequired=false;volumeReadRequested=true;InvalidateVolumes();
     }
     void RefreshProfileSummary(){
-        string saved=string.IsNullOrEmpty(lastProfile)?"未確認：音声デバイス開始後に表示します．":MotionAI.DotNet.AudioProfileStore.Describe(lastProfile);
+        string saved=string.IsNullOrEmpty(lastProfile)?"未確認：音声デバイス開始後に表示します．":VoiceEngine.Core.Audio.AudioProfileStore.Describe(lastProfile);
         savedReport=SetupQuality.SavedReport(saved);
         profileStatus.Text="保存状態："+saved.Split('\n')[0]+(string.IsNullOrEmpty(lastProfileDevice)?"":"\n対象："+lastProfileDevice);
         profileText.Text=saved.Replace(" / ","\n");

@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 using System.Text.Json;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using Button = Avalonia.Controls.Button;
 using ComboBox = Avalonia.Controls.ComboBox;
 using CheckBox = Avalonia.Controls.CheckBox;
@@ -43,7 +43,7 @@ public sealed partial class PracticeView
         return Section("会話用LLM","会話生成用のモデルはリアルタイム通信とは別に設定してください．",practiceOpening,practiceIdle,LabeledField("回答待ち時間（秒）",practiceWait),copyPractice,LabeledField("URL（HTTPS）",practiceUrl),LabeledField("モデル名",practiceModel),LabeledField("Reasoning effort（auto＝モデル既定）",practiceEffort),LabeledField("APIキー",practiceKey),testPractice,ResultBox(practiceResult));
     }
     void PracticeEditable(bool idle){practiceOpening.IsEnabled=practiceIdle.IsEnabled=practiceWait.IsEnabled=practiceEffort.IsEnabled=practiceLanguage.IsEnabled=practiceLevel.IsEnabled=practiceScene.IsEnabled=practiceRole.IsEnabled=practiceDisplay.IsEnabled=practiceUrl.IsEnabled=practiceModel.IsEnabled=practiceKey.IsEnabled=copyPractice.IsEnabled=testPractice.IsEnabled=idle;}
-    async Task PracticeTurn(UChatEngine e,TranslationProtocol.Translation learner,PracticeOptions options){
+    async Task PracticeTurn(RealtimeEngine e,TranslationProtocol.Translation learner,PracticeOptions options){
         CancelProactive();CancelEnrichment();conversationController.LearnerTurn(Now);var token=lifetime!.Token;var input=captureBuffer;speaking=true;e.MicMuted=true;input?.SetPlaying(true,discardPending:true);notice="";
         try{
             var learnerId=TrackTurn(learner with{IsLearner=true});RefreshHistory(true);

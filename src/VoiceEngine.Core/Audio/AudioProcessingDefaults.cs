@@ -1,4 +1,4 @@
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 internal static class AudioProcessingDefaults
 {

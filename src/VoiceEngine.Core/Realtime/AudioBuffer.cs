@@ -1,4 +1,4 @@
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 // A bounded PCM FIFO. Overflow is an explicit fault, never silent loss of speech.
 public sealed class AudioBuffer

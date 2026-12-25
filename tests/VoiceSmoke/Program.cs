@@ -1,4 +1,4 @@
-using MotionAI.DotNet;
+using VoiceEngine.Core.Audio;
 using System.Buffers.Binary;
 var p=new VoicePcm(1,false); var samples=Enumerable.Repeat(.25f,48000).ToArray();
 p.Push(samples,1); p.Push(samples,47999); var wav=p.Finish();

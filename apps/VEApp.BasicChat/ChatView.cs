@@ -7,7 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using VoiceEngine.Mobile;
 
 namespace VoiceEngine.Chat;
@@ -19,9 +19,9 @@ public sealed partial class ChatView : UserControl
     readonly Button start=new(){Content="会話を開始"},stop=new(){Content="切断"},interrupt=new(){Content="応答停止"},mute=new(){Content="マイクOFF"},send=new(){Content="送信"};
     readonly TextBlock status=new(){Text="未接続",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     readonly ProgressBar meter=new(){Minimum=0,Maximum=1};readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(100)};
-    UChatEngine? engine;AndroidAudio? audio;CancellationTokenSource? connecting;bool busy;int revision;
+    RealtimeEngine? engine;AndroidAudio? audio;CancellationTokenSource? connecting;bool busy;int revision;
     // Imported private Realtime settings (ADB provisioning).
-    UChatSettings? importedSettings;
+    RealtimeSettings? importedSettings;
     void LoadPrivateSettings()
     {
         try
@@ -29,7 +29,7 @@ public sealed partial class ChatView : UserControl
             var path=ChatLocalSettings.PathFor("voiceengine-import.json");
             if(path==null||!System.IO.File.Exists(path))return;
             if(new System.IO.FileInfo(path).Length>131072)throw new System.IO.IOException();
-            var c=System.Text.Json.JsonSerializer.Deserialize<UChatSettings>(System.IO.File.ReadAllText(path)) ?? throw new System.IO.IOException();
+            var c=System.Text.Json.JsonSerializer.Deserialize<RealtimeSettings>(System.IO.File.ReadAllText(path)) ?? throw new System.IO.IOException();
             c.Endpoint();
             importedSettings=c;
             url.Text=c.Url;model.Text=c.Model;apiKey.Text=c.ApiKey;voice.Text=c.Voice;instructions.Text=c.Instructions;extensions.IsChecked=c.GatewayExtensions;
@@ -72,7 +72,7 @@ public sealed partial class ChatView : UserControl
     partial void OnHistoryAdded(string role);
     partial void OnHistoryTrimmed();
     partial void OnSuspending();
-    void ObserveHistory(UChatEngine e)
+    void ObserveHistory(RealtimeEngine e)
     {
         var user=e.UserText;
         if(!string.IsNullOrWhiteSpace(user)&&user!=lastUser){lastUser=user;AddHistory("ユーザ（音声）",user);}
@@ -100,7 +100,7 @@ public sealed partial class ChatView : UserControl
         sendState.Text="送信を受け付けました．AIの応答を待っています．";Buttons();
     }
     static StackPanel Row(params Control[] controls){var p=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};foreach(var c in controls)p.Children.Add(c);return p;}
-    async Task Start(){if(busy||engine!=null)return;if(MainActivity.Current?.EnsureMicrophone()!=true){status.Text="マイク権限を許可し，もう一度開始してください．";return;}busy=true;Buttons();int myRevision=++revision;UChatEngine? e=null;AndroidAudio? a=null;connecting=new();try{bool native=mode.SelectedIndex==1;var c=(importedSettings??new UChatSettings()).WithAudioMode(mode.SelectedIndex==0?UChatAudioMode.HalfDuplex:UChatAudioMode.FullDuplex);c.Url=url.Text??"";c.Model=model.Text??"";c.ApiKey=apiKey.Text??"";c.Voice=voice.Text??"";c.Instructions=instructions.Text??"";c.GatewayExtensions=extensions.IsChecked==true;c.AecLogEvents=false;c.AecRecordWav=false;c.Endpoint();e=new UChatEngine(c);a=new AndroidAudio(e,native);var local=a;await Task.Run(local.Start);connecting.Token.ThrowIfCancellationRequested();await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),connecting.Token);if(myRevision!=revision)throw new OperationCanceledException();engine=e;audio=a;lastUser=lastResponse="";assistantIndex=-1;mute.Content="マイクOFF";sendState.Text="入力できます．";status.Text="接続中";}
+    async Task Start(){if(busy||engine!=null)return;if(MainActivity.Current?.EnsureMicrophone()!=true){status.Text="マイク権限を許可し，もう一度開始してください．";return;}busy=true;Buttons();int myRevision=++revision;RealtimeEngine? e=null;AndroidAudio? a=null;connecting=new();try{bool native=mode.SelectedIndex==1;var c=(importedSettings??new RealtimeSettings()).WithAudioMode(mode.SelectedIndex==0?RealtimeAudioMode.HalfDuplex:RealtimeAudioMode.FullDuplex);c.Url=url.Text??"";c.Model=model.Text??"";c.ApiKey=apiKey.Text??"";c.Voice=voice.Text??"";c.Instructions=instructions.Text??"";c.GatewayExtensions=extensions.IsChecked==true;c.AecLogEvents=false;c.AecRecordWav=false;c.Endpoint();e=new RealtimeEngine(c);a=new AndroidAudio(e,native);var local=a;await Task.Run(local.Start);connecting.Token.ThrowIfCancellationRequested();await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),connecting.Token);if(myRevision!=revision)throw new OperationCanceledException();engine=e;audio=a;lastUser=lastResponse="";assistantIndex=-1;mute.Content="マイクOFF";sendState.Text="入力できます．";status.Text="接続中";}
         catch(Exception ex){try{if(a!=null)await Task.Run(a.Dispose);}finally{e?.Dispose();}status.Text=ex is OperationCanceledException?"接続を中止しました．":ex.GetType().Name+": 接続または音声デバイスを確認してください．";}finally{connecting?.Dispose();connecting=null;busy=false;Buttons();}}
     async Task Stop(string? reason=null){revision++;connecting?.Cancel();var a=audio;var e=engine;audio=null;engine=null;if(a==null&&e==null)return;busy=true;Buttons();try{await Task.Run(()=>{try{a?.Dispose();}finally{e?.Dispose();}});}finally{busy=false;status.Text=reason??"切断しました．";Buttons();}}
     internal void Suspend(){OnSuspending();_ = Stop();}

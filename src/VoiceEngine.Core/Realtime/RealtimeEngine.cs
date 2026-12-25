@@ -3,18 +3,18 @@ using System.Text.Json;
 using System.Text;
 using System.Diagnostics;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
-public sealed record UChatResponseSnapshot(long Epoch,string ResponseId,string Text,bool Completed,IReadOnlyList<string> Tools);
+public sealed record RealtimeResponseSnapshot(long Epoch,string ResponseId,string Text,bool Completed,IReadOnlyList<string> Tools);
 
-public sealed record UChatTool(string Name,string Description,JsonElement Parameters,Func<JsonElement,CancellationToken,Task<object>> Execute);
+public sealed record RealtimeTool(string Name,string Description,JsonElement Parameters,Func<JsonElement,CancellationToken,Task<object>> Execute);
 
 /// <summary>One connection, one ordered sender, one receiver. Dispose and create a new session after disconnect.</summary>
-public sealed class UChatEngine : IDisposable
+public sealed class RealtimeEngine : IDisposable
 {
-    readonly UChatSettings settings;
+    readonly RealtimeSettings settings;
     readonly Func<Uri,string,bool,CancellationToken,Task<WebSocket>> connect;
-    readonly Dictionary<string,UChatTool> tools=new(StringComparer.Ordinal);
+    readonly Dictionary<string,RealtimeTool> tools=new(StringComparer.Ordinal);
     readonly HashSet<string> seen=new(StringComparer.Ordinal), ignored=new(StringComparer.Ordinal);
     readonly object gate=new();
     readonly RealtimeSendQueue outgoing=new();
@@ -42,9 +42,9 @@ public sealed class UChatEngine : IDisposable
     string touchRequest="", touchResponse="";
     CancellationTokenSource? toolCancellation;
     readonly ResponseObservation observation = new();
-    public UChatResponseSnapshot ResponseSnapshot { get { lock (gate) return observation.Snapshot; } }
+    public RealtimeResponseSnapshot ResponseSnapshot { get { lock (gate) return observation.Snapshot; } }
     public AudioBuffer Audio {get;}
-    public UChatAudioProcessor AudioProcessing {get;}
+    public RealtimeAudioProcessor AudioProcessing {get;}
     public bool Connected=>ready.Task.Status==TaskStatus.RanToCompletion && !life.IsCancellationRequested;
     public string Status {get{lock(gate)return status;}}
     public string AssistantText {get{lock(gate)return assistant;}}
@@ -65,12 +65,12 @@ public sealed class UChatEngine : IDisposable
     public long DroppedMicFrames {get{lock(gate)return outgoing.DroppedAudio;}}
     public bool PlaybackActive {get{lock(gate)return playback.Active(Audio.Count,clock.Elapsed.TotalSeconds);}}
     public string PlaybackState {get{lock(gate)return playback.State(Audio.Count,clock.Elapsed.TotalSeconds);}}
-    public UChatEngine(UChatSettings settings,Func<Uri,string,bool,CancellationToken,Task<WebSocket>>? connect=null)
-    {if(settings==null)throw new ArgumentNullException(nameof(settings));onQueueDrop=OnQueueDrop;onQueueClear=OnQueueClear;this.settings=settings.WithAudioMode(settings.AudioMode);this.connect=connect??VoiceWebSocketTransport.ConnectStandardAsync;Audio=new AudioBuffer(settings.PlaybackBufferSeconds);AudioProcessing=new UChatAudioProcessor(settings.AudioMode,settings.AecTaps,settings.AecMaxDelayMs,settings.AecHoldAdaptationOnDoubleTalk,settings.AecOnsetLookaheadMs,settings.AecNearEndVadEnabled,settings.AecNearEndVadSensitivity){EventLogging=settings.AecLogEvents};}
-    public void Register(UChatTool tool){lock(gate){if(started||disposed)throw new InvalidOperationException("Register before connecting");tools.Add(tool.Name,tool);}}
+    public RealtimeEngine(RealtimeSettings settings,Func<Uri,string,bool,CancellationToken,Task<WebSocket>>? connect=null)
+    {if(settings==null)throw new ArgumentNullException(nameof(settings));onQueueDrop=OnQueueDrop;onQueueClear=OnQueueClear;this.settings=settings.WithAudioMode(settings.AudioMode);this.connect=connect??VoiceWebSocketTransport.ConnectStandardAsync;Audio=new AudioBuffer(settings.PlaybackBufferSeconds);AudioProcessing=new RealtimeAudioProcessor(settings.AudioMode,settings.AecTaps,settings.AecMaxDelayMs,settings.AecHoldAdaptationOnDoubleTalk,settings.AecOnsetLookaheadMs,settings.AecNearEndVadEnabled,settings.AecNearEndVadSensitivity){EventLogging=settings.AecLogEvents};}
+    public void Register(RealtimeTool tool){lock(gate){if(started||disposed)throw new InvalidOperationException("Register before connecting");tools.Add(tool.Name,tool);}}
     public Task ConnectAsync(string? extraInstructions=null)
     {
-        lock(gate){if(AudioProcessing.Diagnostic!=null)throw new InvalidOperationException("Offline audio diagnostic cannot connect");if(disposed||started)throw new InvalidOperationException("Create a new UChatEngine for a new session");var uri=settings.Endpoint();started=true;status="Connecting";Completion=Task.Run(()=>Run(uri,extraInstructions??""));return ready.Task;}
+        lock(gate){if(AudioProcessing.Diagnostic!=null)throw new InvalidOperationException("Offline audio diagnostic cannot connect");if(disposed||started)throw new InvalidOperationException("Create a new RealtimeEngine for a new session");var uri=settings.Endpoint();started=true;status="Connecting";Completion=Task.Run(()=>Run(uri,extraInstructions??""));return ready.Task;}
     }
     void Signal(){if(!wakeDisposed&&wake.CurrentCount==0)wake.Release();}
     void DisposeWake(){if(!wakeDisposed){wakeDisposed=true;wake.Dispose();}}
@@ -130,7 +130,7 @@ public sealed class UChatEngine : IDisposable
     // A callback may complete after Audio.Clear(). Do not resurrect playback from that old epoch.
     public void MarkAudioDelivered(int samples,double deviceLatencySeconds,int readEpoch)=>MarkAudioDeliveredCore(samples,deviceLatencySeconds,readEpoch);
     void MarkAudioDeliveredCore(int samples,double deviceLatencySeconds,int? readEpoch)
-    {if(samples<=0)return;lock(gate){if(readEpoch.HasValue&&readEpoch.Value!=Audio.Epoch)return;if(disposed||life.IsCancellationRequested)return;if(playback.Delivered(samples,deviceLatencySeconds,clock.Elapsed.TotalSeconds,AudioProcessing.ProfileLoadFailed)&&(AudioProcessing.EventLogging||AudioProcessing.TraceEnabled||AudioProcessing.Monitor!=null))Interlocked.Exchange(ref pendingRenderStart,UChatAudioProcessor.NowSamples);}}
+    {if(samples<=0)return;lock(gate){if(readEpoch.HasValue&&readEpoch.Value!=Audio.Epoch)return;if(disposed||life.IsCancellationRequested)return;if(playback.Delivered(samples,deviceLatencySeconds,clock.Elapsed.TotalSeconds,AudioProcessing.ProfileLoadFailed)&&(AudioProcessing.EventLogging||AudioProcessing.TraceEnabled||AudioProcessing.Monitor!=null))Interlocked.Exchange(ref pendingRenderStart,RealtimeAudioProcessor.NowSamples);}}
     void ClearPlayback(){Audio.Clear();playback.Reset();Interlocked.Exchange(ref pendingRenderStart,0);}
     public void Interrupt()
     {

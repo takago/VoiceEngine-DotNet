@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using System.Diagnostics;
 using System.Text.Json;
 using Button = Avalonia.Controls.Button;
@@ -51,9 +51,9 @@ public sealed partial class PracticeView
         if(testing||transitioning||engine!=null)return;
         activeResult=result;try{await RunDiagnostic(name,run);}finally{activeResult=null;}
     }
-    UChatSettings BuildConfig(bool hold)
+    RealtimeSettings BuildConfig(bool hold)
     {
-        var c=(imported??new UChatSettings()).WithAudioMode(UChatAudioMode.HalfDuplex);
+        var c=(imported??new RealtimeSettings()).WithAudioMode(RealtimeAudioMode.HalfDuplex);
         c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.GatewayExtensions=extensions.IsChecked==true;c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.TranscriptionOnly=true;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions="Transcribe the learner audio; do not generate a conversation response.";c.Endpoint();return c;
     }
     void LoadLocalOptions()
@@ -81,7 +81,7 @@ public sealed partial class PracticeView
         => ConversationAudioTest.TestTts(c,text,skipHttpTls.IsChecked==true,normalizeVolume.IsChecked==true,value=>diagnostics.Text=value,token);
     async Task<string> TestRealtime(CancellationToken token)
     {
-        var cfg=BuildConfig(false);using var e=new UChatEngine(cfg);diagnostics.Text="WebSocket接続・session.updated 待ち…";await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),token);
+        var cfg=BuildConfig(false);using var e=new RealtimeEngine(cfg);diagnostics.Text="WebSocket接続・session.updated 待ち…";await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),token);
         token.ThrowIfCancellationRequested();
         return "WebSocket / session.updated 成功\nTLS証明書検証: "+(cfg.SkipTlsVerification?"無効（開発用）":"有効")+"\n音声認識そのものは会話開始後に確認してください．";
     }

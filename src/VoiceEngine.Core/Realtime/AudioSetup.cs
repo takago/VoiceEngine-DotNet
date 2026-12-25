@@ -1,3 +1,4 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 using System.IO;
 using System.Net.Http;
@@ -9,7 +10,7 @@ using System.Threading.Tasks;
 using System.Diagnostics;
 using System.Collections.Generic;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 // The only external dependency is a user-configured speech synthesis endpoint.
 // Captured PCM never leaves this object. UI/capture are one owner; Read is a render callback.
@@ -32,10 +33,10 @@ public sealed partial class AudioSetup : IDisposable
     Phase phase=Phase.Preparing;
     string message="試験音声を生成しています．\n準備ができたら自動で測定を開始します．", report=""; double rms,noise,voice; bool disposed,retryStage; int measurementRevision;
     Task<float[][]>? loading; Task<AecProfile>? evaluation; AecProfile? pendingProfile;
-    public AudioSetup(string configPath,string profilePath,UChatSettings settings):this(configPath,profilePath,settings,false){}
-    public AudioSetup(string configPath,string profilePath,UChatSettings settings,bool confirmSave):this(profilePath,settings,token=>Fetch(configPath,token),confirmSave){}
+    public AudioSetup(string configPath,string profilePath,RealtimeSettings settings):this(configPath,profilePath,settings,false){}
+    public AudioSetup(string configPath,string profilePath,RealtimeSettings settings,bool confirmSave):this(profilePath,settings,token=>Fetch(configPath,token),confirmSave){}
     // Inject prepared prompts in deterministic offline tests, without contacting TTS.
-    internal AudioSetup(string profilePath,UChatSettings settings,Func<CancellationToken,Task<float[][]>> fetch,bool confirmSave=false){path=profilePath;this.confirmSave=confirmSave;taps=settings.AecTaps;maxDelay=settings.AecMaxDelayMs;nearVad=settings.AecNearEndVadEnabled;hold=settings.AecHoldAdaptationOnDoubleTalk;autoTune=settings.AecAutoTune;configuredSensitivity=settings.AecNearEndVadSensitivity;configuredLookahead=settings.AecOnsetLookaheadMs;phaseStart=Stopwatch.GetTimestamp();var token=stop.Token;loading=ObserveFault(Task.Run(()=>fetch(token)));}
+    internal AudioSetup(string profilePath,RealtimeSettings settings,Func<CancellationToken,Task<float[][]>> fetch,bool confirmSave=false){path=profilePath;this.confirmSave=confirmSave;taps=settings.AecTaps;maxDelay=settings.AecMaxDelayMs;nearVad=settings.AecNearEndVadEnabled;hold=settings.AecHoldAdaptationOnDoubleTalk;autoTune=settings.AecAutoTune;configuredSensitivity=settings.AecNearEndVadSensitivity;configuredLookahead=settings.AecOnsetLookaheadMs;phaseStart=Stopwatch.GetTimestamp();var token=stop.Token;loading=ObserveFault(Task.Run(()=>fetch(token)));}
     internal (int Stage,int Samples,int SpeechStart) MeasurementSnapshot {get{lock(gate){var take=takes[Math.Min(stage,takes.Length-1)];return(stage,take.Count,take.SpeechStart);}}}
     static Task<T> ObserveFault<T>(Task<T> task){_=task.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,TaskContinuationOptions.OnlyOnFaulted|TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);return task;}
     public bool Busy {get{lock(gate)return phase!=Phase.Completed&&phase!=Phase.Failed&&phase!=Phase.Cancelled;}}

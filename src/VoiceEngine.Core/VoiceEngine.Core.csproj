@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <PackageId>VoiceEngine.Core</PackageId>
     <AssemblyName>VoiceEngine.Core</AssemblyName>
-    <RootNamespace>VoiceEngine</RootNamespace>
-    <Version>0.3.3</Version>
+    <RootNamespace>VoiceEngine.Core</RootNamespace>
+    <Version>0.4.0</Version>
     <Authors>TAKAGO LAB</Authors>
     <Description>Managed realtime voice processing, acoustic echo cancellation and Realtime API client.</Description>
     <RepositoryUrl>https://github.com/takago/VoiceEngine-DotNet</RepositoryUrl>

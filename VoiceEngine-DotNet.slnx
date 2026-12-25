@@ -3,7 +3,7 @@
   <Project Path="adapters/StereoKit/VoiceEngine.StereoKit.csproj" />
   <Project Path="tests/AecSmoke/AecSmoke.csproj" />
   <Project Path="tests/AudioParity/AudioParity.csproj" />
-  <Project Path="tests/UChatSmoke/UChatSmoke.csproj" />
+  <Project Path="tests/RealtimeSmoke/RealtimeSmoke.csproj" />
   <Project Path="tests/VoiceSmoke/VoiceSmoke.csproj" />
   <Project Path="adapters/Desktop/VoiceEngine.Desktop.csproj" />
   <Project Path="apps/VEApp.Tester/VEApp.Tester.csproj" />

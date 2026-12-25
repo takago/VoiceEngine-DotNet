@@ -4,7 +4,7 @@ using Avalonia.Media;
 using Avalonia.Layout;
 using Button = Avalonia.Controls.Button;
 using ScrollViewer = Avalonia.Controls.ScrollViewer;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using VoiceEngine.ConversationShared;
 using static VoiceEngine.ConversationUi.ConversationUi;
 using static VoiceEngine.ConversationAndroid.ConversationSettings;

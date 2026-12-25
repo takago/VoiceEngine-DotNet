@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 public sealed partial class AcousticEchoCanceller
 {

@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Security.Cryptography;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 /// <summary>Shared persistence for the existing on-disk profile format. No device or network access.</summary>
 public static class AudioProfileStore

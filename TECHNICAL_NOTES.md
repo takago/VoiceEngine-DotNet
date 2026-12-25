@@ -234,7 +234,7 @@ dev1・dev2のリファクタリングを統合した．開発経緯の未検証
 
 ### LanguageTrainerのプレーンテキスト経路
 
-- `UChatSettings.TranscriptionOnly` は実行時だけのオプトイン設定．`create_response=false` を指定し，`input_audio_buffer.committed` の `item_id` と完了イベントを照合する．コミット時にマイクを保持し，UIは原文を `TryTakeTranscription` で一度だけ取得する．既存の通常Realtime動作は変更しない．
+- `RealtimeSettings.TranscriptionOnly` は実行時だけのオプトイン設定．`create_response=false` を指定し，`input_audio_buffer.committed` の `item_id` と完了イベントを照合する．コミット時にマイクを保持し，UIは原文を `TryTakeTranscription` で一度だけ取得する．既存の通常Realtime動作は変更しない．
 - 会話文だけを生成し，TTSを開始してから翻訳の補助要求を順番に実行する．添削はカードの評価ボタンから独立して実行する．セッション終了時はローリング履歴とは別のセッション記録を区間分割して評価する．各カードのIDに対して `Enrich` で更新し，削除・消去済みのカードは復活させない．
 - 新規会話生成で古い自動翻訳をキャンセルする．明示的な再取得は別の単一ジョブで管理し，停止・消去でキャンセルする．部分的な未取得は許容し，カードから再取得できる．Gatewayが自動応答を停止できない場合は切断する．実機と稼働Gatewayで確認が必要．
 

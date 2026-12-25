@@ -1,4 +1,4 @@
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 /// <summary>Mono 48 kHz float input, 16 kHz PCM WAV output. Single-threaded; no device dependency.</summary>
 public sealed class VoicePcm

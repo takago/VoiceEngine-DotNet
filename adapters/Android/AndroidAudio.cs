@@ -1,14 +1,14 @@
 using Android.Media;
 using Android.Media.Audiofx;
-using MotionAI.DotNet;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Audio;
+using VoiceEngine.Core.Realtime;
 
 namespace VoiceEngine.Mobile;
 
 /// <summary>Foreground-only Android PCM adapter. Native AEC is optional; timestamps are estimates.</summary>
 public sealed class AndroidAudio : IDisposable
 {
-    readonly UChatEngine chat;
+    readonly RealtimeEngine chat;
     readonly bool nativeAec;
     readonly Action<byte[]>? captureSink;
     AudioRecord? capture;
@@ -51,8 +51,8 @@ public sealed class AndroidAudio : IDisposable
     public string Fault=>fault;
     public float MicLevel {get;private set;}
     public string Description {get;private set;}="";
-    public AndroidAudio(UChatEngine engine,bool useNativeAec):this(engine,useNativeAec,null){}
-    public AndroidAudio(UChatEngine engine,bool useNativeAec,Action<byte[]>? captureSink){chat=engine;nativeAec=useNativeAec;this.captureSink=captureSink;}
+    public AndroidAudio(RealtimeEngine engine,bool useNativeAec):this(engine,useNativeAec,null){}
+    public AndroidAudio(RealtimeEngine engine,bool useNativeAec,Action<byte[]>? captureSink){chat=engine;nativeAec=useNativeAec;this.captureSink=captureSink;}
     public void Start()
     {
         if(disposed||capture!=null)throw new InvalidOperationException("Create a fresh Android audio adapter");
@@ -69,7 +69,7 @@ public sealed class AndroidAudio : IDisposable
             if(AcousticEchoCanceler.IsAvailable){effect=AcousticEchoCanceler.Create(capture.AudioSessionId);if(effect!=null){effect.SetEnabled(nativeAec);if(nativeAec&&!effect.Enabled)throw new IOException("Android AEC could not be enabled");}}
             if(nativeAec&&effect?.Enabled!=true)throw new IOException("Android AEC is not available on this device");
             // No independent Pure C# AEC calibration in this candidate. Core still owns half/full duplex admission and transport.
-            if(chat.AudioProcessing.Mode==UChatAudioMode.AecFullDuplex)throw new InvalidOperationException("Android Pure C# AEC calibration is not yet enabled");
+            if(chat.AudioProcessing.Mode==RealtimeAudioMode.AecFullDuplex)throw new InvalidOperationException("Android Pure C# AEC calibration is not yet enabled");
             Description=$"Android {rate} Hz mono | native AEC {(nativeAec?"ON":"not requested")} | {chat.AudioProcessing.Mode}";
             render.SetVolume(1f);render.Play();capture.StartRecording();
             global::Android.Util.Log.Info(LogTag,Description);
@@ -80,7 +80,7 @@ public sealed class AndroidAudio : IDisposable
     {
         try{var rec=capture!;var raw=new short[rate/50];var samples=new float[raw.Length];var encoder=new VoicePcmEncoder(rate,1,24000);Action<byte[]> send=captureSink??chat.SendCapturedPcm;
             while(!stopping){int n=rec.Read(raw,0,raw.Length);if(n<=0){if(stopping)return;throw new IOException("AudioRecord read failed");}double power=0;for(int i=0;i<n;i++){samples[i]=raw[i]/32768f;power+=samples[i]*samples[i];}MicLevel=(float)Math.Sqrt(power/n);
-                if(captureSink==null)chat.AudioProcessing.BeginCapture(UChatAudioProcessor.NowSamples-(long)n*24000/rate-encoder.PendingSamples);encoder.Feed(samples,0,n,send);}
+                if(captureSink==null)chat.AudioProcessing.BeginCapture(RealtimeAudioProcessor.NowSamples-(long)n*24000/rate-encoder.PendingSamples);encoder.Feed(samples,0,n,send);}
         }catch(Exception ex){if(!stopping)fault=ex.GetType().Name+": microphone failed";}
     }
     void RenderLoop()
@@ -97,7 +97,7 @@ public sealed class AndroidAudio : IDisposable
                 int current=chat.Audio.Epoch;
                 if(current!=epoch){
                     epoch=current;track.Pause();track.Flush();track.Play();written=0;toneRemaining=0;
-                    chat.AudioProcessing.DiscardFutureRender(UChatAudioProcessor.NowSamples);
+                    chat.AudioProcessing.DiscardFutureRender(RealtimeAudioProcessor.NowSamples);
                 }
                 if(Interlocked.Exchange(ref toneRequested,0)!=0)toneRemaining=toneLength;
                 if(!chat.MicMuted)toneRemaining=0;

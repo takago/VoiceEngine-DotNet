@@ -1,12 +1,12 @@
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using System.Text.Json;
 
-static UChatSettings Settings(string path)
+static RealtimeSettings Settings(string path)
 {
-    if(path=="-")return new UChatSettings();
+    if(path=="-")return new RealtimeSettings();
     using var doc=JsonDocument.Parse(File.ReadAllText(path));var root=doc.RootElement;
     if(root.TryGetProperty("chat",out var chat))root=chat;
-    return root.Deserialize<UChatSettings>()??throw new FormatException("Invalid settings");
+    return root.Deserialize<RealtimeSettings>()??throw new FormatException("Invalid settings");
 }
 static void Need(bool ok,string message){if(!ok)throw new Exception(message);}
 static double? Metric(TraceReplayResult r,string name)=>r.Metrics.Single(m=>m.Name==name).Value;
@@ -14,7 +14,7 @@ if(args.Length>0&&args[0]=="stress"){
     try{
         if(args.Length is not (4 or 6)||!int.TryParse(args[3],out int look)||look<0||look>1000||look%10!=0)throw new ArgumentException("Usage: stress NAME PREFIX LOOKAHEAD_MS [TAPS nominal|fitted|oracle]");
         int taps=args.Length==6?int.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture):1024;
-        var r=TraceReplay.CompareStress(args[1],args[2],new UChatSettings{AecOnsetLookaheadMs=look,AecTaps=taps},profileKind:args.Length==6?args[5]:"nominal");
+        var r=TraceReplay.CompareStress(args[1],args[2],new RealtimeSettings{AecOnsetLookaheadMs=look,AecTaps=taps},profileKind:args.Length==6?args[5]:"nominal");
         Console.WriteLine(r.Current.Summary);foreach(var m in r.Current.Metrics)Console.WriteLine(m.Name+": "+m.Display);Console.WriteLine("CSV: "+r.CsvPath);return 0;
     }catch(Exception ex){Console.Error.WriteLine("Stress failed: "+ex.GetType().Name+": "+ex.Message);return 1;}
 }
@@ -50,7 +50,7 @@ try{
     var stressScore=new TraceReplayResult("",true,true,true,0,0,0,0);TraceReplay.ScoreStress(weak,weakOut,labels,10,stressScore);
     Need(Metric(stressScore,"発話保持（ストレス・相関指標）")==25&&Metric(stressScore,"割り込み発話数")==2&&Metric(stressScore,"未検出発話数")==1,"quiet labelled bursts and missed onset");
     Need(Metric(stressScore,"最大冒頭欠落（検出発話のみ）")==10&&Metric(stressScore,"発話直後漏れ（-45 dBFS以上）")==100,"stress delay and post speech leakage");
-    var c=new UChatSettings{AecOnsetLookaheadMs=80};var result=TraceReplay.Compare(null,Path.Combine(dir,"synthetic"),c,c);
+    var c=new RealtimeSettings{AecOnsetLookaheadMs=80};var result=TraceReplay.Compare(null,Path.Combine(dir,"synthetic"),c,c);
     Need(result.Baseline!=null&&File.ReadAllBytes(result.Baseline.OutputPath).SequenceEqual(File.ReadAllBytes(result.Current.OutputPath)),"same synthetic settings must give identical PCM");
     Need(Metric(result.Current,"実効先読み")==80&&Metric(result.Current,"同時発話・評価フレーム")>0&&Metric(result.Current,"エコーのみ・評価フレーム")>0,"synthetic labels and delay");
     Need(File.ReadAllLines(result.CsvPath).Length==result.Current.Metrics.Count+1,"CSV rows");

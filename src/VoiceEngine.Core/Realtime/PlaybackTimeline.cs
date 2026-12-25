@@ -1,8 +1,8 @@
 using System;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
-// UChatEngine gate owns all accesses. A transport queue is not a physical DAC clock.
+// RealtimeEngine gate owns all accesses. A transport queue is not a physical DAC clock.
 internal sealed class PlaybackTimeline
 {
     double until;

@@ -1,7 +1,8 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 using System.Threading;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 /// <summary>Optional, bounded in-memory telemetry. No audio is written to disk by this class.</summary>
 public sealed class AudioMonitor

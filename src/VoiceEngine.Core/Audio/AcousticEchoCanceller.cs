@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Numerics;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 /// <summary>Metrics for the most recent 10 ms capture frame. ERLE is only meaningful during far-end single talk.</summary>
 public readonly struct AecDiagnostics

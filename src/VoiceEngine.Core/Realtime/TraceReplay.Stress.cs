@@ -1,8 +1,9 @@
+using global::VoiceEngine.Core.Audio;
 using System;
 using System.IO;
 using System.Threading;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 public static partial class TraceReplay
 {
@@ -93,7 +94,7 @@ public static partial class TraceReplay
     }
 
     // Same path as Stress(), but independent calibration excitation, before any delay shift.
-    static AecProfile StressProfile(string scenario,string kind,UChatSettings settings,CancellationToken ct)
+    static AecProfile StressProfile(string scenario,string kind,RealtimeSettings settings,CancellationToken ct)
     {
         int taps=settings.AecTaps,delay=1480;
         if(taps!=1024&&taps!=2048&&taps!=4096)throw new ArgumentException("Experiment taps");
@@ -123,7 +124,7 @@ public static partial class TraceReplay
 
     // Developer CLI only. Preserve source WAVs and labels for auditing and
     // byte-for-byte input identity checks between separate DSP builds.
-    internal static TraceReplayComparison CompareStress(string name,string prefix,UChatSettings settings,CancellationToken ct=default,string profileKind="nominal")
+    internal static TraceReplayComparison CompareStress(string name,string prefix,RealtimeSettings settings,CancellationToken ct=default,string profileKind="nominal")
     {
         var data=Stress(name);data.Profile=StressProfile(name,profileKind,settings,ct);string b=prefix+"-B.wav",csv=prefix+"-metrics.csv";
         foreach(string suffix in new[]{"-B.wav","-metrics.csv","-mic.wav","-ref.wav","-near.wav","-labels.bin"})

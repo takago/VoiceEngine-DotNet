@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 // Single capture-thread owner. DSP evidence is input; send policy is independent of DTD.
 internal sealed class CapturePipeline

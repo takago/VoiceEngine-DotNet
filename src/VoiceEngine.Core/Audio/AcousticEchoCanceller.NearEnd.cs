@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 // Acoustic evidence and adaptation hold only; never decides Realtime transport admission.
 public sealed partial class AcousticEchoCanceller

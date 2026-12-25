@@ -7,7 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using MotionAI.DotNet.UChat;
+using VoiceEngine.Core.Realtime;
 using VoiceEngine.Mobile;
 using System.Text.Json;
 
@@ -69,8 +69,8 @@ public sealed partial class PracticeView : UserControl
     readonly ScrollViewer jpScroll=new(), enScroll=new();
     readonly Border enPanel;
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(80)};
-    UChatSettings? imported;
-    UChatEngine? engine; AndroidAudio? audio; CancellationTokenSource? lifetime;
+    RealtimeSettings? imported;
+    RealtimeEngine? engine; AndroidAudio? audio; CancellationTokenSource? lifetime;
     bool transitioning, speaking; string notice="";
     TtsConfig? jpConfig,enConfig;
     // The two panels use the same chronological turns; only their presentation differs.
@@ -141,7 +141,7 @@ public sealed partial class PracticeView : UserControl
     }
     void LoadSettings()
     {
-        try{var p=PrivatePath("voiceengine-import.json");if(File.Exists(p)){imported=JsonSerializer.Deserialize<UChatSettings>(File.ReadAllText(p));if(imported!=null){url.Text=imported.Url;model.Text=imported.Model;key.Text=imported.ApiKey;extensions.IsChecked=imported.GatewayExtensions;skipRealtimeTls.IsChecked=imported.SkipTlsVerification;}}}
+        try{var p=PrivatePath("voiceengine-import.json");if(File.Exists(p)){imported=JsonSerializer.Deserialize<RealtimeSettings>(File.ReadAllText(p));if(imported!=null){url.Text=imported.Url;model.Text=imported.Model;key.Text=imported.ApiKey;extensions.IsChecked=imported.GatewayExtensions;skipRealtimeTls.IsChecked=imported.SkipTlsVerification;}}}
         catch{notice="リアルタイム通信の設定を読み込めませんでした．";}
         try{var p=PrivatePath("interpreter-tts.json");if(File.Exists(p)){var c=JsonSerializer.Deserialize<TtsPair>(File.ReadAllText(p),JsonOptions);if(c?.Ja!=null)ja.Set(c.Ja);if(c?.En!=null)en.Set(c.En);}}
         catch{notice="音声合成の設定を読み込めませんでした．";}
@@ -171,20 +171,20 @@ public sealed partial class PracticeView : UserControl
         if(userMuted){status.Text="マイク停止中 / Muted";}
         Buttons();
     }
-    bool HasPendingResponse(UChatEngine e)=>e.HasPendingTranscription;
-    void ReleaseAutomaticMute(UChatEngine e){if(!userMuted)e.MicMuted=false;}
+    bool HasPendingResponse(RealtimeEngine e)=>e.HasPendingTranscription;
+    void ReleaseAutomaticMute(RealtimeEngine e){if(!userMuted)e.MicMuted=false;}
 
     async Task Start()
     {
         if(transitioning||engine!=null||testing)return;
         if(MainActivity.Current?.EnsureMicrophone()!=true){status.Text="マイクを許可して再度開始してください．";return;}
-        CancelCardAssessment();userMuted=false;transitioning=true;var cts=new CancellationTokenSource();lifetime=cts;Buttons();UChatEngine? e=null;AndroidAudio? a=null;
+        CancelCardAssessment();userMuted=false;transitioning=true;var cts=new CancellationTokenSource();lifetime=cts;Buttons();RealtimeEngine? e=null;AndroidAudio? a=null;
         try{
             var practice=ReadPractice();practice.Validate();practiceSession=practice;ShowPractice(practice);ResetCardViews();
             try{SaveJson("practice-options.json",practice);}catch{notice="練習条件を保存できませんでした．";}
             jpConfig=ja.Read();enConfig=en.Read();sessionSkipHttpTls=skipHttpTls.IsChecked==true;sessionNormalize=normalizeVolume.IsChecked==true;
             var cfg=BuildConfig(true);
-            e=new UChatEngine(cfg);
+            e=new RealtimeEngine(cfg);
             bool useNative=native.IsChecked==true;
             var input=new InterpreterCaptureBuffer(false);
             var connectedEngine=e;var activity=new PracticeSpeechActivity();
@@ -245,7 +245,7 @@ public sealed partial class PracticeView : UserControl
         if(!e.Connected||e.Busy||e.InputPending||e.PlaybackActive||HasPendingResponse(e)){status.Text="処理終了後に再生してください / Please wait";return;}
         CancelProactive();conversationController.ResetWait(Now);await PlayTurn(e,language,parts);
     }
-    async Task Speak(UChatEngine e,string raw)
+    async Task Speak(RealtimeEngine e,string raw)
     {
         try{
             var t=PracticeProtocol.Learner(raw);
@@ -253,7 +253,7 @@ public sealed partial class PracticeView : UserControl
             await PracticeTurn(e,t,practice);
         }catch(Exception ex){if(ReferenceEquals(engine,e)){ReleaseAutomaticMute(e);notice="音声認識結果の処理失敗: "+Explain(ex);diagnostics.Text=notice;}}
     }
-    async Task PlayTurn(UChatEngine e,string language,IReadOnlyList<string> parts)
+    async Task PlayTurn(RealtimeEngine e,string language,IReadOnlyList<string> parts)
     {
         speaking=true;Buttons();var token=lifetime!.Token;var input=captureBuffer;e.MicMuted=true;input?.SetPlaying(true,discardPending:true);notice="";
         try{

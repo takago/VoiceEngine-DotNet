@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 /// <summary>Streaming weighted box resampling of mono samples. Retains fractional phase across blocks.
 /// Input downmix and output quantization belong to the caller. One callback owner per instance.</summary>

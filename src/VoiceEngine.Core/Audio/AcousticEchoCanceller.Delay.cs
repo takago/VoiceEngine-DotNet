@@ -1,6 +1,6 @@
 using System;
 
-namespace MotionAI.DotNet;
+namespace VoiceEngine.Core.Audio;
 
 // Delay acquisition and tracking. Shares the capture-owned filter state; no DSP arithmetic changes.
 public sealed partial class AcousticEchoCanceller

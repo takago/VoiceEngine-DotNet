@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace MotionAI.DotNet.UChat;
+namespace VoiceEngine.Core.Realtime;
 
 /// <summary>Response transcript and tool observations. Access under the session gate only.</summary>
 internal sealed class ResponseObservation
@@ -9,9 +9,9 @@ internal sealed class ResponseObservation
     string response = "", text = "", channel = "";
     bool completed;
     readonly HashSet<string> tools = new(StringComparer.Ordinal);
-    UChatResponseSnapshot? snapshot;
+    RealtimeResponseSnapshot? snapshot;
     public string ResponseId => response;
-    public UChatResponseSnapshot Snapshot => snapshot ??= new(epoch, response, text, completed, Array.AsReadOnly(tools.ToArray()));
+    public RealtimeResponseSnapshot Snapshot => snapshot ??= new(epoch, response, text, completed, Array.AsReadOnly(tools.ToArray()));
     public void Boundary()
     {
         epoch++; response = text = channel = ""; completed = false; tools.Clear(); snapshot = null;
