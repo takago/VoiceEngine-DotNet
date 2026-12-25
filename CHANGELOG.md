@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.4.0 (development candidate)
+
+- Breaking source/binary API change: move audio types to `VoiceEngine.Core.Audio`, realtime types to `VoiceEngine.Core.Realtime`, and device adapters to `VoiceEngine.Unity` / `VoiceEngine.StereoKit`. Rename UChat types to Realtime.
+- Keep package IDs, Unity assembly identity, Android application IDs, settings JSON and audio profile paths. Recompile clients. No intentional DSP or protocol changes.
+
+
+## v0.3.3
+
+- Align executable app directories and project filenames with VEApp.* names. Move shared app sources to shared/.
+- Preserve assembly names, root namespaces, Android IDs, resource URIs, settings and existing make targets.
+- Update build references, packaging versions, docs and structural audits. No audio or conversation algorithm changes.
+
+## v0.3.2
+
+- LanguageTrainer: separate session setup, on-demand card assessment with three ratings and end-of-session review, and listening-only display with individual reveals.
+- Standardize application display names as VE App. …; rename LanguagePractice to LanguageTrainer without changing Android IDs, project paths or settings.
+- Add opening questions, level-aware prompts, optional silence assistance (5–60 seconds, up to three attempts) and cancellation on learner activity.
+- Add Chat Completions reasoning effort (auto/none/low/medium/high), preserving omission for auto.
+- Separate dialogue HTTP client and local conversation policy; add conservative input-state and microphone admission guards.
+- Use direct STT and plain-text conversation replies; translate and correct separately without blocking playback.
+- Keep speech delivery and AEC algorithms unchanged; tolerate common JSON wrappers in the interpreter. Android acoustic and backend interoperability require device testing.
+- Restructure documentation and add policy/wire/transport regression cases.
+
+## v0.3.1 (development prerelease)
+
+- Improve KonnyakuTalk UI, history layouts, per-language volume and language levels, and microphone pause.
+- Add LanguagePractice as an independent Android sample.
+- Separate optional VoiceEngine.Speech from sample UI and platform code; prefer MP3 and configure delivery per endpoint.
+- Remove unused standalone STT diagnostics, share generic helpers, retain app-specific cards and conversation control.
+- Add mock HTTP speech regression coverage and dependency-boundary checks.
+
+## v0.3.0 (development prerelease)
+
+- Add KonnyakuTalk 0.1.0, an experimental Android Japanese/English interpreter.
+- Opt-in Realtime text-only responses, raw microphone admission API and Android capture callback; existing audio-mode defaults unchanged.
+- Separate TTS, MP3/WAV, optional SSE/WAV streaming, per-language volume, input buffering, VAD controls, native AEC and independent diagnostics.
+- Preserve Android application ID and existing settings from Interpreter previews.
+- NLayer and fetched Noto Sans fonts are confined to KonnyakuTalk; Core and Unity dependency boundaries are unchanged.
+- Device and backend interoperability still require verification.
+
 ## v0.2.4 (development prerelease)
 
 - Integrate C: no automatic post-AEC gain, near-evidence send policy, 200 ms default lookahead.
