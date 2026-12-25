@@ -1,4 +1,4 @@
-# uChatEngine (experimental)
+# RealtimeEngine (experimental)
 
 A small optional Realtime WebSocket client in `VoiceEngine.Core.Realtime`, not a separate ASR/LLM/TTS stack. The server handles VAD, transcription, conversation history, language-model inference and speech synthesis. The client streams 24 kHz mono signed little-endian PCM16 and receives audio deltas. Tested protocol target (design): OpenAI-Compat-Gateway GA-style Realtime events; direct OpenAI interoperability is a compatibility goal, not established by tests in this bundle. No new native AEC dependencies.
 

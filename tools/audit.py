@@ -93,5 +93,5 @@ print('VE Apps layout, assembly and Android identities, linked sources: PASS')
 
 for p in files('*.cs'):
     need(not re.search(r'\bMotionAI\.(?:DotNet|StereoKit)\b|\bnamespace\s+MotionAI\b|\busing\s+MotionAI\s*;',p.read_text()),str(p)+' contains a legacy namespace')
-    need(not re.search(r'\b(?:UChatEngine|UChatSettings|UChatSettingsConverter|UChatAudioProcessor|UChatAudioMode|UChatTool|UChatResponseSnapshot|UnityUChatAudio|StereoKitUChatAudio)\b',p.read_text()),str(p)+' contains a legacy type name')
+    need(not re.search(r'\b(?:UChatEngine|UChatSettings|UChatSettingsConverter|UChatAudioProcessor|UChatAudioMode|UChatTool|UChatResponseSnapshot|UnityUChatAudio|StereoKitUChatAudio)\b',p.read_text(),re.IGNORECASE),str(p)+' contains a legacy type name')
 print('VoiceEngine namespace migration: PASS')
