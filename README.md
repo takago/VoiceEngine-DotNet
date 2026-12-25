@@ -1,42 +1,43 @@
 # VoiceEngine-DotNet
 
-[日本語](README.ja.md) · [Releases](https://github.com/takago/VoiceEngine-DotNet/releases) · [MIT License](LICENSE)
+[日本語](README.ja.md) · [Download v0.4.0](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.4.0) · [MIT License](LICENSE)
 
-**C# libraries for realtime AI voice conversation, plus applications built on them (VE Apps).**
+**A C# library for integrating realtime AI voice conversations, with standalone applications built on it (VE Apps).** Share audio processing, echo cancellation, speech detection and Realtime API transport across .NET, Unity, StereoKit, Android and desktop applications.
 
-- Realtime API voice/text conversation, interruptions and function calling.
-- Managed acoustic echo cancellation (AEC), near-end VAD, double-talk detection, calibration and waveform monitoring.
-- .NET, Unity, StereoKit, desktop and Android integration.
-- Separate speech synthesis with MP3/WAV playback, voice interpretation and language training.
+## Features
 
-VoiceEngine handles client audio and transport. Speech recognition, inference and synthesis run on configured servers. [OpenAI-Compat-Gateway](https://github.com/takago/OpenAI-Compat-Gateway) is the primary integration target. No server, models or credentials are included.
+- **Realtime voice conversations:** streaming audio and text input/output, response interruption and function calling.
+- **Managed audio processing:** Pure C# acoustic echo cancellation (AEC), near-end voice activity detection (VAD), double-talk detection, automatic calibration and persistent profiles. Full duplex and double talk are experimental.
+- **Audio diagnostics:** inspect waveforms and processing state in Tester, calibrate microphone/speaker combinations and record diagnostic data.
+- **Separate speech synthesis:** MP3/WAV playback from TTS APIs, level normalization and experimental streaming.
+- **Ready-to-use apps:** voice chat, bidirectional Japanese/English interpretation and AI language practice.
 
-## VE Apps
+VoiceEngine handles client-side audio and transport. Speech recognition, language-model inference and speech synthesis run on configured servers, primarily [OpenAI-Compat-Gateway](https://github.com/takago/OpenAI-Compat-Gateway). Servers, AI models and credentials are not included. Low-level DSP such as AEC works offline. For conversational VRM avatars and motion control, see [MotionAI-DotNet](https://github.com/takago/MotionAI-DotNet).
 
-VE stands for VoiceEngine. Each application can be used independently.
+## Try it now: VE Apps
 
-| Application | Purpose | Build / setup |
-|---|---|---|
-| VE App. Tester | Desktop conversation and audio experiments | `make run` |
-| VE App. Chat | Android voice chat with Markdown | `make apk` |
-| VE App. BasicChat | Minimal Android voice chat sample | `make basic-apk` |
-| VE App. KonnyakuTalk | Android Japanese/English interpreter | [Setup (Japanese)](docs/KONNYAKUTALK.ja.md) |
-| VE App. LanguageTrainer | Android AI language training with on-demand feedback, end-of-session review and listening-only mode | [Setup (Japanese)](docs/LANGUAGE_TRAINER.ja.md) |
+| Application | Purpose | Download / run |
+| --- | --- | --- |
+| VE App. Tester | Desktop voice conversation, audio experiments and calibration | `make run` (below) |
+| VE App. Chat | Android voice conversation with Markdown | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-Chat-v0.4.0.apk) |
+| VE App. BasicChat | Minimal Android voice chat example | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-BasicChat-v0.4.0.apk) |
+| VE App. KonnyakuTalk | Bidirectional Japanese/English interpretation on one phone | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-KonnyakuTalk-v0.4.0.apk) · [Guide (Japanese)](docs/KONNYAKUTALK.ja.md) |
+| VE App. LanguageTrainer | AI conversation practice, hints, assessment and listening | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-LanguageTrainer-v0.4.0.apk) · [Guide (Japanese)](docs/LANGUAGE_TRAINER.ja.md) |
 
-LanguageTrainer initiates conversation with questions and offers hints or new topics during silence. Language level, idle delay and reasoning effort are configurable.
+### Android: install without building
 
-## Repository layout
+Download the desired development-signed APK above. Follow the device's installation prompts and grant microphone permission. Alternatively, install from a PC using ADB with USB debugging enabled:
 
-- `apps/VEApp.*` — executable apps; folder and project names match.
-- `shared/VoiceEngine.Conversation*` — app-only shared source, linked at compile time (not separate packages).
-- `src/` and `adapters/` — reusable libraries and platform adapters.
-- `tests/`, `tools/`, `mk/`, `docs/` — tests, build tooling and documentation.
+```bash
+adb devices
+adb install -r VoiceEngine-Chat-v0.4.0.apk
+```
 
-Assembly names, Android application IDs, settings files and make targets are retained. v0.4.0 changes the public C# namespaces and UChat type names; see [API migration](docs/API-MIGRATION-v040.md). See [repository layout and migration](docs/REPOSITORY_LAYOUT.md).
+Open the app's settings and enter your Realtime WSS URL, model and API key. KonnyakuTalk and LanguageTrainer also need separate TTS settings; see the settings UI and app-specific guides. Services must be reachable from the Android device itself. Start with half duplex. Updates may fail if an installed APK uses a different signing key; preserve private settings before resolving a signature mismatch.
 
-## Quick start
+### Linux: try voice conversation and AEC in Tester
 
-Launch Tester on Debian/Ubuntu-based Linux:
+On Debian/Ubuntu-based Linux:
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
@@ -46,34 +47,33 @@ make setup
 make run
 ```
 
-`make setup` installs the official Microsoft SDK under `~/.dotnet`. Enter the Realtime URL, model and API key in Tester's connection settings. Start with `halfDuplex`. Run `make prepare` to import existing private settings from `~/Downloads` without overwriting local files. See [AEC](docs/AEC.md) and [API examples](docs/QUICKSTART.md) for calibration.
+`make setup` installs the official .NET 10 SDK under `~/.dotnet` by default. Enter your URL, model and API key in Tester's connection settings, and select the microphone and speakers. First test conversation with `halfDuplex`; then try audio calibration and AEC to isolate problems. `make prepare` can import existing private settings without overwriting local files. See [AEC design and calibration](docs/AEC.md).
 
-Android requires the .NET Android workload and SDK/JDK (defaults: `~/Android/Sdk`, `~/Android/jdk`). Enable USB debugging and grant microphone permission. APKs are built locally.
-
-```bash
-make android-prepare
-make trainer-apk
-make install-trainer-apk
-```
-
-Use the other apps' build targets and corresponding install targets, e.g. `make install-apk` or `make install-basic-apk`. Existing `practice-*` targets remain supported. See the app-specific guides.
-
-## VoiceEngine Libraries
+## Integrate into your own application
 
 | Library / adapter | Purpose | Distribution |
-|---|---|---|
-| `VoiceEngine.Core` | Realtime transport, audio DSP, AEC/VAD | NuGet / bundled in Unity / source |
-| `VoiceEngine.Speech` | TTS HTTP, MP3/WAV decoding, level normalization | Source |
+| --- | --- | --- |
+| `VoiceEngine.Core` | Audio DSP, AEC, VAD and Realtime transport (.NET Standard 2.1 / .NET 10) | NuGet / bundled in Unity / source |
+| `VoiceEngine.StereoKit` | StereoKit audio integration | NuGet / source |
+| Unity adapter (`VoiceEngine.Unity`) | Unity microphone and AudioSource integration (`VoiceEngine.Runtime` assembly) | UPM |
 | `VoiceEngine.Desktop` | Desktop audio via PortAudio | Source |
 | `VoiceEngine.Android` | Android audio and native AEC | Source |
-| `VoiceEngine.StereoKit` | StereoKit integration | NuGet / source |
-| Unity adapter | Unity integration (`VoiceEngine.Runtime`) | UPM |
+| `VoiceEngine.Speech` | TTS HTTP, MP3/WAV decoding and level normalization | Source |
 
-NuGet files are GitHub release assets, not published on NuGet.org. Speech does not have a separate NuGet or UPM distribution.
+### .NET: install NuGet packages
 
-### Integrate with .NET
+Packages are distributed through GitHub Releases, not NuGet.org. With the .NET 10 SDK and GitHub CLI (`gh`), create a console application:
 
-See [package download and reference commands](docs/QUICKSTART.md#net-nuget). Minimal offline AEC example:
+```bash
+mkdir VoiceDemo && cd VoiceDemo
+dotnet new console -f net10.0
+mkdir packages
+gh release download v0.4.0 -R takago/VoiceEngine-DotNet --pattern '*.nupkg' --dir packages
+dotnet add package VoiceEngine.Core --version 0.4.0 --no-restore
+dotnet restore --source "$PWD/packages" --source https://api.nuget.org/v3/index.json
+```
+
+Minimal `Program.cs` to exercise AEC without audio hardware or API keys:
 
 ```csharp
 using VoiceEngine.Core.Audio;
@@ -83,27 +83,91 @@ var reference = new float[aec.ReferenceHistorySamples];
 var mic = new float[AcousticEchoCanceller.FrameSamples];
 var output = new float[mic.Length];
 aec.Process(reference, mic, output);
+Console.WriteLine(aec.Diagnostics.Frames);
 ```
 
-Supply time-aligned playback reference history for each 10 ms frame in real use. For voice chat, use `RealtimeEngine` and the appropriate audio adapter.
+Run `dotnet run --no-restore`. Real AEC requires time-aligned playback reference history for each 10 ms frame of 24 kHz mono audio. This example exercises DSP only; conversation requires audio devices and Realtime transport. See the [API quick start](docs/QUICKSTART.md).
 
-### Integrate with Unity
+### Realtime API: create a conversation session
 
-Package Manager → Add package from git URL:
+Copy [settings.example.json](settings.example.json) to a private `settings.json`, and configure the URL, model and API key in `OpenAI_RealtimeAPI_Param`. The basic lifecycle in a host application is:
+
+```csharp
+using System.Text.Json;
+using VoiceEngine.Core.Realtime;
+
+var cfg = JsonSerializer.Deserialize<RealtimeSettings>(
+    File.ReadAllText("settings.json"))
+    ?? throw new InvalidOperationException("Missing settings");
+using var chat = new RealtimeEngine(cfg);
+// Start the audio device adapter here.
+await chat.ConnectAsync();
+// Continue audio input/output in the host loop.
+// chat.SendText("Hello");
+// chat.Interrupt();
+// Display chat.UserText / chat.AssistantText in your UI.
+// Dispose the audio adapter before disposing the session.
+```
+
+This is a lifecycle excerpt, not a standalone voice chat application. The host manages devices, UI and session lifetime. See the [API quick start](docs/QUICKSTART.md) for a complete Unity MonoBehaviour and StereoKit integration instructions.
+
+### Unity: install via UPM
+
+In Unity 6 Package Manager, choose **Add package from git URL**:
 
 ```text
 https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.0
 ```
 
-[Minimal MonoBehaviour and settings](docs/QUICKSTART.md#unity) · [StereoKit](docs/QUICKSTART.md#stereokit). Do not combine with older MotionAI UPM packages embedding VoiceEngine.
+Use `VoiceEngine.Unity.UnityRealtimeAudio` with `VoiceEngine.Core.Realtime.RealtimeEngine`. Reserve an AudioSource for the adapter, start it on the main thread and call `Tick()` from Update. See the [minimal MonoBehaviour and settings](docs/QUICKSTART.md#unity).
 
-## Documentation and development
+### StereoKit
 
-[API examples](docs/QUICKSTART.md) · [Realtime](docs/UCHAT.md) · [AEC](docs/AEC.md) · [Android Chat (Japanese)](docs/CHAT-MARKDOWN-DEV.ja.md) · [Technical notes](TECHNICAL_NOTES.md) · [Changelog](CHANGELOG.md)
+Add `VoiceEngine.StereoKit` using the NuGet instructions above. After initializing StereoKit, call `StereoKitRealtimeAudio.Start("default")` and call `Tick(Input.Head.position)` in the frame loop. Do not block the frame thread waiting for asynchronous connection. See the [StereoKit integration example](docs/QUICKSTART.md#stereokit).
 
-```bash
-make audit build test stereokit
-make pack unity-pack verify-dist
+## Configuration and audio processing
+
+- `OpenAI_RealtimeAPI_Param`: WSS URL, model, API key, voice and server VAD options.
+- `Client_Internal_Param`: audio mode, AEC and client behavior. `halfDuplex` suppresses microphone transmission during playback; `aecFullDuplex` enables experimental AEC-based simultaneous speech.
+- [audio-setup-tts.example.json](audio-setup-tts.example.json): TTS settings for calibration (PCM16 WAV-capable endpoint). Interpretation and language practice use separate TTS settings.
+
+Keep settings, recordings and audio profiles private. Do not reuse calibration profiles across different devices without verification. See [Realtime](docs/UCHAT.md) and [AEC](docs/AEC.md).
+
+## Development and source builds
+
+```text
+src/VoiceEngine.Core/       Shared audio processing and Realtime API
+src/VoiceEngine.Speech/     Speech synthesis and playback helpers
+adapters/                   Unity, StereoKit, Android, Desktop
+apps/VEApp.*                Executable VE Apps
+shared/                     App-only shared source
+tests/  tools/  docs/       Tests, build tools and documentation
 ```
 
-Full duplex, double talk and TTS streaming are experimental. Android uses native AEC, not the managed AEC. LanguageTrainer uses half-duplex for regular responses and playback. Device acoustics and backend compatibility vary. Unity Editor, Quest/IL2CPP, Windows and direct OpenAI integration need separate validation. Do not publish API keys, recordings or device settings.
+```bash
+make audit && make build && make test && make stereokit
+make pack && make unity-pack && make verify-dist
+```
+
+Android source builds require the Android SDK, JDK and .NET Android workload. Run `make android-prepare` and build/install the desired app. SDK/JDK defaults are `~/Android/Sdk` and `~/Android/jdk`.
+
+| Android app | Build | Install |
+| --- | --- | --- |
+| Chat | `make apk` | `make install-apk` |
+| BasicChat | `make basic-apk` | `make install-basic-apk` |
+| KonnyakuTalk | `make konnyaku-apk` | `make install-konnyaku-apk` |
+| LanguageTrainer | `make trainer-apk` | `make install-trainer-apk` |
+
+See [repository layout](docs/REPOSITORY_LAYOUT.md) and [technical notes](TECHNICAL_NOTES.md).
+
+## Limitations and migration
+
+- Full-duplex AEC, double talk and TTS streaming are experimental. Performance depends on device acoustics and backend behavior. Android VE Apps use native Android AEC rather than the managed AEC calibration.
+- Unity Editor configurations, Quest/IL2CPP, Windows and direct OpenAI interoperability require separate validation. Do not install alongside older MotionAI UPM packages that embed VoiceEngine.
+- v0.4.0 changes the former `MotionAI.DotNet` / `MotionAI.DotNet.UChat` namespaces and types such as `UChatEngine`. NuGet and UPM IDs, JSON settings and Android app IDs remain unchanged. See the [API migration guide](docs/API-MIGRATION-v040.md).
+
+## Documentation and license
+
+[API quick start](docs/QUICKSTART.md) · [Realtime](docs/UCHAT.md) · [AEC](docs/AEC.md) · [Android Chat (Japanese)](docs/CHAT-MARKDOWN-DEV.ja.md) · [KonnyakuTalk (Japanese)](docs/KONNYAKUTALK.ja.md) · [LanguageTrainer (Japanese)](docs/LANGUAGE_TRAINER.ja.md) · [Changelog](CHANGELOG.md)
+
+Code is MIT licensed. Review third-party notices in distributions as well.
