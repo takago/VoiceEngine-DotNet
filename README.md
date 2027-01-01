@@ -14,6 +14,10 @@
 
 VoiceEngine handles client-side audio and transport. Speech recognition, language-model inference and speech synthesis run on configured servers, primarily [OpenAI-Compat-Gateway](https://github.com/takago/OpenAI-Compat-Gateway). Servers, AI models and credentials are not included. Low-level DSP such as AEC works offline. For conversational VRM avatars and motion control, see [MotionAI-DotNet](https://github.com/takago/MotionAI-DotNet).
 
+## Realtime API settings and migration
+
+Use the standard GA WebSocket session format. Set `transcriptionModel` to the published STT ID when selecting a model explicitly; an empty value omits the model field (Gateway uses the profile default). Set `transcriptionLanguage` to `ja`, `en`, etc., or leave it empty for automatic detection on compatible servers. OpenAI and other servers may require an explicit supported transcription model. The former `gatewayExtensions` and `speechStartMs` settings are accepted only during legacy configuration migration and are not sent or saved. A legacy Gateway-mode configuration discards the old, previously unused STT model value. Configure Gateway speech onset in the server profile instead. AEC and near-end VAD remain client-side. See [example settings](settings.example.json).
+
 ## Try it now: VE Apps
 
 | Application | Purpose | Download / run |

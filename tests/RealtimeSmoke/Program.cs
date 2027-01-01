@@ -89,6 +89,10 @@ foreach(bool legacy in new[]{true,false})
     var old=JsonSerializer.Deserialize<RealtimeSettings>("{\"gatewayExtensions\":"+(legacy?"true":"false")+",\"transcriptionModel\":\"whisper-1\"}")!;
     Need(old.TranscriptionModel==(legacy?"":"whisper-1"),"legacy STT migration");
     Need(!saved.Contains("gatewayExtensions")&&!saved.Contains("speechStartMs"),"legacy fields not saved");
+    var oldGrouped=JsonSerializer.Deserialize<RealtimeSettings>("{\"OpenAI_RealtimeAPI_Param\":{\"gatewayExtensions\":"+(legacy?"true":"false")+",\"speechStartMs\":64,\"transcriptionModel\":\"whisper-1\",\"transcriptionLanguage\":\"en\"}}")!;
+    Need(oldGrouped.TranscriptionModel==(legacy?"":"whisper-1")&&oldGrouped.TranscriptionLanguage=="en","grouped legacy STT migration");
+    var migratedJson=JsonSerializer.Serialize(oldGrouped);
+    Need(!migratedJson.Contains("gatewayExtensions")&&!migratedJson.Contains("speechStartMs"),"grouped legacy fields not saved");
     async Task<JsonElement> Wire(RealtimeSettings cfg){
         var sock=new FakeSocket();using var engine=new RealtimeEngine(cfg,(_,_,_,_)=>Task.FromResult<WebSocket>(sock));
         var opening=engine.ConnectAsync();var evt=await sock.ReadEvent("session.update");sock.Push("{\"type\":\"session.updated\"}");await opening.WaitAsync(TimeSpan.FromSeconds(5));return evt;

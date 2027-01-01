@@ -27,16 +27,23 @@ public sealed class RealtimeSettingsConverter : JsonConverter<RealtimeSettings>
             foreach (var p in Fields(group)) result[p.Key]=p.Value; // grouped values win
         return result;
     }
+    // Legacy fields are accepted at the input boundary only. Never serialize them.
+    static void MigrateLegacyApiFields(Dictionary<string, JsonElement> api)
+    {
+        // In old Gateway mode the saved model was never sent. Preserve the profile default.
+        if (api.TryGetValue("gatewayExtensions", out var legacy) && legacy.ValueKind == JsonValueKind.True)
+            api.Remove("transcriptionModel");
+        api.Remove("gatewayExtensions");
+        api.Remove("speechStartMs");
+    }
+
     public override RealtimeSettings Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var doc = JsonDocument.ParseValue(ref reader);
         var root = Fields(doc.RootElement);
         var api = Group(root,ApiSection,ApiFields);
         var client = Group(root,ClientSection,ClientFields);
-        // In old Gateway mode the saved model was never sent. Preserve the profile default.
-        if (api.TryGetValue("gatewayExtensions",out var legacy) && legacy.ValueKind==JsonValueKind.True)
-            api.Remove("transcriptionModel");
-        api.Remove("gatewayExtensions"); api.Remove("speechStartMs");
+        MigrateLegacyApiFields(api);
         var result = new RealtimeSettings {
             RealtimeAPI = JsonSerializer.Deserialize<RealtimeApiParameters>(JsonSerializer.Serialize(api),GroupOptions)!,
             ClientInternal = JsonSerializer.Deserialize<ClientInternalParameters>(JsonSerializer.Serialize(client),GroupOptions)!

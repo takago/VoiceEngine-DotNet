@@ -14,6 +14,10 @@
 
 VoiceEngineはクライアント側の音声処理・通信を担当します．音声認識・LLM・音声合成は接続先サーバーが担当し，主な接続対象は [OpenAI-Compat-Gateway](https://github.com/takago/OpenAI-Compat-Gateway) です．サーバー・AIモデル・APIキーは付属しません．AECなどの低レベル音声処理はネットワークなしで利用できます．VRMアバターとの会話・モーション制御には [MotionAI-DotNet](https://github.com/takago/MotionAI-DotNet) を利用できます．
 
+## Realtime API設定と旧設定の移行
+
+標準GA WebSocketセッション形式を使用します．`transcriptionModel` には利用するSTTの公開モデルIDを指定し，空欄ではモデル指定を省略します（Gatewayではプロファイル既定STTを使用）．`transcriptionLanguage` は `ja`，`en` などを指定し，対応サーバでは空欄で自動認識となります．OpenAIなどの接続先では対応する文字起こしモデルの明示指定が必要な場合があります．旧 `gatewayExtensions` と `speechStartMs` は旧設定の読み込み時のみ受理し，送信・保存しません．旧Gatewayモードで使われなかったSTTモデル値は移行時に破棄します．Gatewayの発話開始時間はサーバ側プロファイルで設定してください．AEC・近端VADは引き続きクライアント内部で動作します．[設定例](settings.example.json)を参照してください．
+
 ## すぐに試す：VE Apps
 
 | アプリ | 用途 | 入手・利用 |
