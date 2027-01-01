@@ -26,7 +26,7 @@ public sealed partial class ChatView
         Grid.SetColumn(send,1);line.Children.Add(send);composer.Children.Add(line);composer.Children.Add(sendState);
         Grid.SetRow(composer,2);root.Children.Add(composer);
         var settingsPanel=new StackPanel{Spacing=7};
-        foreach(var c in new Control[]{url,model,apiKey,voice,instructions,mode,extensions,tone,new TextBlock{Text="出力テストは接続中・マイクOFF・応答待ちでない状態で実行できます．",TextWrapping=Avalonia.Media.TextWrapping.Wrap},audioDetails})settingsPanel.Children.Add(c);
+        foreach(var c in new Control[]{url,model,apiKey,voice,instructions,mode,sttModel,tone,new TextBlock{Text="出力テストは接続中・マイクOFF・応答待ちでない状態で実行できます．",TextWrapping=Avalonia.Media.TextWrapping.Wrap},audioDetails})settingsPanel.Children.Add(c);
         var settings=new Expander{Header="接続設定・音声診断",IsExpanded=false,Content=new ScrollViewer{Content=settingsPanel,MaxHeight=220}};
         Grid.SetRow(settings,3);root.Children.Add(settings);Content=root;
     }

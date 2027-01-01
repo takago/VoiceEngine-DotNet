@@ -42,11 +42,28 @@ using(var idleChat=new RealtimeEngine(s,(_,_,_,_)=>Task.FromResult<WebSocket>(id
     await idleWs.Expect("input_audio_buffer.clear");idleChat.MicMuted=false;
 }
 
+// Unplayed audio must be truncated even after response.done.
+var truncSocket=new FakeSocket();
+using(var truncChat=new RealtimeEngine(s,(_,_,_,_)=>Task.FromResult<WebSocket>(truncSocket))){
+    var opening=truncChat.ConnectAsync();await truncSocket.Expect("session.update");truncSocket.Push("""{"type":"session.updated"}""");await opening.WaitAsync(TimeSpan.FromSeconds(5));
+    truncSocket.Push("""{"type":"response.created","response":{"id":"r-trunc"}}""");
+    truncSocket.Push("""{"type":"response.output_audio.delta","response_id":"r-trunc","item_id":"audio-item","content_index":0,"delta":"AAAAQA=="}""");
+    truncSocket.Push("""{"type":"response.done","response":{"id":"r-trunc","status":"completed","output":[]}}""");
+    Need(SpinWait.SpinUntil(()=>truncChat.Audio.Count==2&&!truncChat.Busy,TimeSpan.FromSeconds(5)),"completed queued audio");
+    truncSocket.Push("""{"type":"input_audio_buffer.speech_started","item_id":"user-next"}""");
+    var cut=await truncSocket.ReadEvent("conversation.item.truncate");
+    Need(cut.GetProperty("item_id").GetString()=="audio-item"&&cut.GetProperty("audio_end_ms").GetInt32()==0&&truncChat.Audio.Count==0,"truncate unplayed completed response");
+}
+
 // Grouping must not change the Realtime session.update payload.
-foreach(bool extensions in new[]{true,false})
+foreach(bool legacy in new[]{true,false})
 {
-    var flat=new RealtimeSettings{Url="ws://localhost:1234/v1/realtime",Model="test",GatewayExtensions=extensions,SpeechStartMs=85,VadThreshold=.32f,HalfDuplex=true};
-    var grouped=JsonSerializer.Deserialize<RealtimeSettings>(JsonSerializer.Serialize(flat))!;
+    var flat=new RealtimeSettings{Url="ws://localhost:1234/v1/realtime",Model="test",TranscriptionModel="stt-test",VadThreshold=.32f,HalfDuplex=true};
+    var saved=JsonSerializer.Serialize(flat);
+    var grouped=JsonSerializer.Deserialize<RealtimeSettings>(saved)!;
+    var old=JsonSerializer.Deserialize<RealtimeSettings>("{\"gatewayExtensions\":"+(legacy?"true":"false")+",\"transcriptionModel\":\"whisper-1\"}")!;
+    Need(old.TranscriptionModel==(legacy?"":"whisper-1"),"legacy STT migration");
+    Need(!saved.Contains("gatewayExtensions")&&!saved.Contains("speechStartMs"),"legacy fields not saved");
     async Task<JsonElement> Wire(RealtimeSettings cfg){
         var sock=new FakeSocket();using var engine=new RealtimeEngine(cfg,(_,_,_,_)=>Task.FromResult<WebSocket>(sock));
         var opening=engine.ConnectAsync();var evt=await sock.ReadEvent("session.update");sock.Push("{\"type\":\"session.updated\"}");await opening.WaitAsync(TimeSpan.FromSeconds(5));return evt;
@@ -55,7 +72,7 @@ foreach(bool extensions in new[]{true,false})
     Need(original.GetRawText()==migrated.GetRawText(),"grouped settings changed Realtime wire payload");
     var input= migrated.GetProperty("session").GetProperty("audio").GetProperty("input");
     var detection=input.GetProperty("turn_detection");
-    Need(detection.TryGetProperty("speech_start_ms",out _)==extensions&&!detection.GetProperty("interrupt_response").GetBoolean(),"Gateway extension/half-duplex semantics");
+    Need(!detection.TryGetProperty("speech_start_ms",out _)&&!detection.GetProperty("interrupt_response").GetBoolean()&&input.GetProperty("transcription").GetProperty("model").GetString()=="stt-test","standard STT and half-duplex semantics");
 }
 
 // Text-only tool continuations retain the request modality, and stale results

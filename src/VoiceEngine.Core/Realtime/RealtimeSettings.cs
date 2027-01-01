@@ -14,10 +14,12 @@ public sealed class RealtimeApiParameters
     public float VadThreshold { get; set; } = .45f;
     public int PrefixPaddingMs { get; set; } = 1000;
     public int SilenceDurationMs { get; set; } = 250;
-    public bool GatewayExtensions { get; set; } = true;
-    public int SpeechStartMs { get; set; } = 64;
     public string TranscriptionLanguage { get; set; } = "ja";
-    public string TranscriptionModel { get; set; } = "whisper-1";
+    public string TranscriptionModel { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore, Obsolete("No longer used; standard Realtime API only.")]
+    public bool GatewayExtensions { get => false; set { } }
+    [System.Text.Json.Serialization.JsonIgnore, Obsolete("Configure speech onset on the server.")]
+    public int SpeechStartMs { get => 0; set { } }
     internal RealtimeApiParameters Copy() => (RealtimeApiParameters)MemberwiseClone();
 }
 
@@ -84,8 +86,10 @@ public sealed class RealtimeSettings
     public float VadThreshold { get => RealtimeAPI.VadThreshold; set => RealtimeAPI.VadThreshold = value; }
     public int PrefixPaddingMs { get => RealtimeAPI.PrefixPaddingMs; set => RealtimeAPI.PrefixPaddingMs = value; }
     public int SilenceDurationMs { get => RealtimeAPI.SilenceDurationMs; set => RealtimeAPI.SilenceDurationMs = value; }
-    public bool GatewayExtensions { get => RealtimeAPI.GatewayExtensions; set => RealtimeAPI.GatewayExtensions = value; }
-    public int SpeechStartMs { get => RealtimeAPI.SpeechStartMs; set => RealtimeAPI.SpeechStartMs = value; }
+    [Obsolete("No longer used; standard Realtime API only.")]
+    public bool GatewayExtensions { get => false; set { } }
+    [Obsolete("Configure speech onset on the server.")]
+    public int SpeechStartMs { get => 0; set { } }
     public string TranscriptionLanguage { get => RealtimeAPI.TranscriptionLanguage; set => RealtimeAPI.TranscriptionLanguage = value; }
     public string TranscriptionModel { get => RealtimeAPI.TranscriptionModel; set => RealtimeAPI.TranscriptionModel = value; }
     public int ResponseTimeoutSeconds { get => ClientInternal.ResponseTimeoutSeconds; set => ClientInternal.ResponseTimeoutSeconds = value; }
@@ -105,7 +109,7 @@ public sealed class RealtimeSettings
         if (uri.Scheme == "ws" && !uri.IsLoopback && !AllowInsecureRemoteWs) throw new FormatException("Remote ws requires explicit opt-in");
         if (string.IsNullOrWhiteSpace(Model) || Model.Length > 256 || Model.Any(char.IsControl)) throw new FormatException("Realtime model required");
         if (ApiKey.Any(c => c < 33 || c > 126)) throw new FormatException("Invalid Realtime key");
-        if (!(VadThreshold >= 0 && VadThreshold <= 1) || PrefixPaddingMs < 0 || PrefixPaddingMs > 5000 || SilenceDurationMs < 100 || SilenceDurationMs > 5000 || SpeechStartMs < 0 || SpeechStartMs > 1000 || ResponseTimeoutSeconds < 5 || ResponseTimeoutSeconds > 600) throw new FormatException("Invalid Realtime settings");
+        if (!(VadThreshold >= 0 && VadThreshold <= 1) || PrefixPaddingMs < 0 || PrefixPaddingMs > 5000 || SilenceDurationMs < 100 || SilenceDurationMs > 5000 || ResponseTimeoutSeconds < 5 || ResponseTimeoutSeconds > 600) throw new FormatException("Invalid Realtime settings");
         if(!AudioProcessingDefaults.ValidLookahead(AecOnsetLookaheadMs)||PlaybackBufferSeconds<30||PlaybackBufferSeconds>600)throw new FormatException("Invalid audio buffer settings");
         if(!AudioProcessingDefaults.ValidSensitivity(AecNearEndVadSensitivity)||!AudioProcessingDefaults.ValidTaps(AecTaps)||!AudioProcessingDefaults.ValidDelay(AecMaxDelayMs))throw new FormatException("Invalid AEC settings");
         var query = uri.Query.TrimStart('?').Split('&').Where(x => x.Length != 0 && !string.Equals(Uri.UnescapeDataString(x.Split('=')[0]), "model", StringComparison.OrdinalIgnoreCase));
@@ -114,9 +118,8 @@ public sealed class RealtimeSettings
     internal object Session(IEnumerable<object> tools, string instructions)
     {
         var vad = new Dictionary<string,object> { ["type"]="server_vad", ["threshold"]=VadThreshold, ["prefix_padding_ms"]=PrefixPaddingMs, ["silence_duration_ms"]=SilenceDurationMs, ["create_response"]=!TranscriptionOnly, ["interrupt_response"]=!HalfDuplex };
-        if (GatewayExtensions) vad["speech_start_ms"] = SpeechStartMs;
-        var transcription = new Dictionary<string,object> { ["language"]=TranscriptionLanguage };
-        if (!GatewayExtensions) transcription["model"]=TranscriptionModel;
+        var transcription = new Dictionary<string,object?> { ["language"]=string.IsNullOrWhiteSpace(TranscriptionLanguage)?null:TranscriptionLanguage.Trim() };
+        if (!string.IsNullOrWhiteSpace(TranscriptionModel)) transcription["model"]=TranscriptionModel.Trim();
         var format = new { type="audio/pcm", rate=24000 };
         var output = new Dictionary<string,object> { ["format"]=format };
         if (!string.IsNullOrWhiteSpace(Voice)) output["voice"]=Voice;

@@ -30,7 +30,7 @@ public sealed partial class PracticeView
         TextButton(testRealtime,"接続試験");TextButton(testJa,"日本語を試聴");TextButton(testEn,"英語を試聴");
         var body=Stack(new TextBlock{Text=PracticeApp.Title,FontSize=20,FontWeight=FontWeight.SemiBold},Label("対話を停止して設定・試験を行ってください．変更は保存し，次回接続から適用します．"),
             PracticeSettings(),
-            Section("リアルタイム通信","音声認識セッションの接続確認（実際の認識は会話開始後に確認）",LabeledField("URL（WSS）",url),LabeledField("モデル名",model),LabeledField("APIキー",key),extensions,testRealtime,ResultBox(realtimeResult)),
+            Section("リアルタイム通信","音声認識セッションの接続確認（実際の認識は会話開始後に確認）",LabeledField("URL（WSS）",url),LabeledField("モデル名",model),LabeledField("APIキー",key),LabeledField("文字起こしモデル",sttModel),testRealtime,ResultBox(realtimeResult)),
             Section("日本語音声合成","日本語の音声合成・再生",ja.Layout(),testJa,ResultBox(jaResult)),
             Section("英語音声合成","英語の音声合成・再生",en.Layout(),testEn,ResultBox(enResult)),
             Section("発話検出","無音時間を長くすると文が途中で切れにくくなります．しきい値を下げると小さい声に反応しやすくなります．",vadSilenceLabel,vadSilence,vadSensitivityLabel,vadSensitivity),
@@ -54,7 +54,7 @@ public sealed partial class PracticeView
     RealtimeSettings BuildConfig(bool hold)
     {
         var c=(imported??new RealtimeSettings()).WithAudioMode(RealtimeAudioMode.HalfDuplex);
-        c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.GatewayExtensions=extensions.IsChecked==true;c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.TranscriptionOnly=true;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions="Transcribe the learner audio; do not generate a conversation response.";c.Endpoint();return c;
+        c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.TranscriptionModel=sttModel.Text?.Trim()??"";c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.TranscriptionOnly=true;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions="Transcribe the learner audio; do not generate a conversation response.";c.Endpoint();return c;
     }
     void LoadLocalOptions()
     {
@@ -67,7 +67,7 @@ public sealed partial class PracticeView
             SaveJson("voiceengine-import.json",c);SaveJson("interpreter-tts.json",pair);SaveJson("interpreter-options.json",new LocalOptions{Native=native.IsChecked==true,SkipHttpTls=skipHttpTls.IsChecked==true,NormalizeVolume=normalizeVolume.IsChecked==true,VadSilenceMs=(int)vadSilence.Value,VadThreshold=vadSensitivity.Value});SaveJson("practice-options.json",practice);ShowPractice(practice);imported=c;saved.Text="端末の非公開領域に保存しました．APIキーも保存されます．";}
         catch(Exception ex){saved.Text="保存失敗："+Explain(ex);}
     }
-    void DiagnosticButtons(){bool idle=!transitioning&&engine==null&&!testing;testJa.IsEnabled=testEn.IsEnabled=testRealtime.IsEnabled=saveSettings.IsEnabled=idle;cancelTest.IsEnabled=testing;cancelTest.IsVisible=testing;saveSettings.IsVisible=!testing;url.IsEnabled=model.IsEnabled=key.IsEnabled=extensions.IsEnabled=idle;ja.SetEditable(idle);en.SetEditable(idle);skipRealtimeTls.IsEnabled=skipHttpTls.IsEnabled=native.IsEnabled=normalizeVolume.IsEnabled=vadSilence.IsEnabled=vadSensitivity.IsEnabled=idle;PracticeEditable(idle);}
+    void DiagnosticButtons(){bool idle=!transitioning&&engine==null&&!testing;testJa.IsEnabled=testEn.IsEnabled=testRealtime.IsEnabled=saveSettings.IsEnabled=idle;cancelTest.IsEnabled=testing;cancelTest.IsVisible=testing;saveSettings.IsVisible=!testing;url.IsEnabled=model.IsEnabled=key.IsEnabled=sttModel.IsEnabled=idle;ja.SetEditable(idle);en.SetEditable(idle);skipRealtimeTls.IsEnabled=skipHttpTls.IsEnabled=native.IsEnabled=normalizeVolume.IsEnabled=vadSilence.IsEnabled=vadSensitivity.IsEnabled=idle;PracticeEditable(idle);}
     async Task RunDiagnostic(string name,Func<CancellationToken,Task<string>> run)
     {
         if(testing||transitioning||engine!=null)return;

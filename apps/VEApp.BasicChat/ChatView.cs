@@ -15,7 +15,7 @@ public sealed partial class ChatView : UserControl
 {
     readonly TextBox url=new(){Watermark="wss://…/v1/realtime"},model=new(){Watermark="Realtime model"},apiKey=new(){Watermark="API key（保存しません）",PasswordChar='●'},voice=new(){Watermark="Voice"},instructions=new(){Watermark="Instructions",Text="日本語で自然に短く応答してください．"},message=new(){Watermark="テキストで送信"};
     readonly ComboBox mode=new(){ItemsSource=new[]{"Half duplex（初期設定）","Android標準AEC（試験的）","Full duplex（イヤホン用）"},SelectedIndex=0};
-    readonly CheckBox extensions=new(){Content="Gateway拡張",IsChecked=true};
+    readonly TextBox sttModel=new(){Watermark="文字起こしモデル（空欄：Gateway既定）"};
     readonly Button start=new(){Content="会話を開始"},stop=new(){Content="切断"},interrupt=new(){Content="応答停止"},mute=new(){Content="マイクOFF"},send=new(){Content="送信"};
     readonly TextBlock status=new(){Text="未接続",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     readonly ProgressBar meter=new(){Minimum=0,Maximum=1};readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(100)};
@@ -32,7 +32,7 @@ public sealed partial class ChatView : UserControl
             var c=System.Text.Json.JsonSerializer.Deserialize<RealtimeSettings>(System.IO.File.ReadAllText(path)) ?? throw new System.IO.IOException();
             c.Endpoint();
             importedSettings=c;
-            url.Text=c.Url;model.Text=c.Model;apiKey.Text=c.ApiKey;voice.Text=c.Voice;instructions.Text=c.Instructions;extensions.IsChecked=c.GatewayExtensions;
+            url.Text=c.Url;model.Text=c.Model;apiKey.Text=c.ApiKey;voice.Text=c.Voice;instructions.Text=c.Instructions;sttModel.Text=c.TranscriptionModel;
             status.Text="PCの接続設定を読み込みました．会話を開始できます．";
         }
         catch(System.Exception){status.Text="接続設定を読み込めません．手入力または再転送してください．";}
@@ -100,7 +100,7 @@ public sealed partial class ChatView : UserControl
         sendState.Text="送信を受け付けました．AIの応答を待っています．";Buttons();
     }
     static StackPanel Row(params Control[] controls){var p=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};foreach(var c in controls)p.Children.Add(c);return p;}
-    async Task Start(){if(busy||engine!=null)return;if(MainActivity.Current?.EnsureMicrophone()!=true){status.Text="マイク権限を許可し，もう一度開始してください．";return;}busy=true;Buttons();int myRevision=++revision;RealtimeEngine? e=null;AndroidAudio? a=null;connecting=new();try{bool native=mode.SelectedIndex==1;var c=(importedSettings??new RealtimeSettings()).WithAudioMode(mode.SelectedIndex==0?RealtimeAudioMode.HalfDuplex:RealtimeAudioMode.FullDuplex);c.Url=url.Text??"";c.Model=model.Text??"";c.ApiKey=apiKey.Text??"";c.Voice=voice.Text??"";c.Instructions=instructions.Text??"";c.GatewayExtensions=extensions.IsChecked==true;c.AecLogEvents=false;c.AecRecordWav=false;c.Endpoint();e=new RealtimeEngine(c);a=new AndroidAudio(e,native);var local=a;await Task.Run(local.Start);connecting.Token.ThrowIfCancellationRequested();await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),connecting.Token);if(myRevision!=revision)throw new OperationCanceledException();engine=e;audio=a;lastUser=lastResponse="";assistantIndex=-1;mute.Content="マイクOFF";sendState.Text="入力できます．";status.Text="接続中";}
+    async Task Start(){if(busy||engine!=null)return;if(MainActivity.Current?.EnsureMicrophone()!=true){status.Text="マイク権限を許可し，もう一度開始してください．";return;}busy=true;Buttons();int myRevision=++revision;RealtimeEngine? e=null;AndroidAudio? a=null;connecting=new();try{bool native=mode.SelectedIndex==1;var c=(importedSettings??new RealtimeSettings()).WithAudioMode(mode.SelectedIndex==0?RealtimeAudioMode.HalfDuplex:RealtimeAudioMode.FullDuplex);c.Url=url.Text??"";c.Model=model.Text??"";c.ApiKey=apiKey.Text??"";c.Voice=voice.Text??"";c.Instructions=instructions.Text??"";c.TranscriptionModel=sttModel.Text?.Trim()??"";c.AecLogEvents=false;c.AecRecordWav=false;c.Endpoint();e=new RealtimeEngine(c);a=new AndroidAudio(e,native);var local=a;await Task.Run(local.Start);connecting.Token.ThrowIfCancellationRequested();await e.ConnectAsync().WaitAsync(TimeSpan.FromSeconds(30),connecting.Token);if(myRevision!=revision)throw new OperationCanceledException();engine=e;audio=a;lastUser=lastResponse="";assistantIndex=-1;mute.Content="マイクOFF";sendState.Text="入力できます．";status.Text="接続中";}
         catch(Exception ex){try{if(a!=null)await Task.Run(a.Dispose);}finally{e?.Dispose();}status.Text=ex is OperationCanceledException?"接続を中止しました．":ex.GetType().Name+": 接続または音声デバイスを確認してください．";}finally{connecting?.Dispose();connecting=null;busy=false;Buttons();}}
     async Task Stop(string? reason=null){revision++;connecting?.Cancel();var a=audio;var e=engine;audio=null;engine=null;if(a==null&&e==null)return;busy=true;Buttons();try{await Task.Run(()=>{try{a?.Dispose();}finally{e?.Dispose();}});}finally{busy=false;status.Text=reason??"切断しました．";Buttons();}}
     internal void Suspend(){OnSuspending();_ = Stop();}

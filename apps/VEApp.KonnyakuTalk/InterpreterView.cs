@@ -60,7 +60,8 @@ public sealed partial class InterpreterView : UserControl
 
     readonly TextBox url=Field("wss://…/v1/realtime"), model=Field("モデル名"), key=Field("APIキー",true);
     readonly TtsFields ja=new(), en=new();
-    readonly CheckBox native=new(){Content="Android標準のエコーキャンセル（AEC）",IsChecked=true}, extensions=new(){Content="ゲートウェイ拡張機能",IsChecked=true};
+    readonly CheckBox native=new(){Content="Android標準のエコーキャンセル（AEC）",IsChecked=true};
+    readonly TextBox sttModel=Field("文字起こしモデル（空欄：Gateway既定）");
     readonly CheckBox flip=new(){Content="英語側を180°回転",IsChecked=true};
     readonly Button start=new(){Content="開始"}, clear=new(){Content="消去"};
     bool userMuted;
@@ -141,7 +142,7 @@ public sealed partial class InterpreterView : UserControl
     }
     void LoadSettings()
     {
-        try{var p=PrivatePath("voiceengine-import.json");if(File.Exists(p)){imported=JsonSerializer.Deserialize<RealtimeSettings>(File.ReadAllText(p));if(imported!=null){url.Text=imported.Url;model.Text=imported.Model;key.Text=imported.ApiKey;extensions.IsChecked=imported.GatewayExtensions;skipRealtimeTls.IsChecked=imported.SkipTlsVerification;}}}
+        try{var p=PrivatePath("voiceengine-import.json");if(File.Exists(p)){imported=JsonSerializer.Deserialize<RealtimeSettings>(File.ReadAllText(p));if(imported!=null){url.Text=imported.Url;model.Text=imported.Model;key.Text=imported.ApiKey;sttModel.Text=imported.TranscriptionModel;skipRealtimeTls.IsChecked=imported.SkipTlsVerification;}}}
         catch{notice="リアルタイム通信の設定を読み込めませんでした．";}
         try{var p=PrivatePath("interpreter-tts.json");if(File.Exists(p)){var c=JsonSerializer.Deserialize<TtsPair>(File.ReadAllText(p),JsonOptions);if(c?.Ja!=null)ja.Set(c.Ja);if(c?.En!=null)en.Set(c.En);}}
         catch{notice="音声合成の設定を読み込めませんでした．";}

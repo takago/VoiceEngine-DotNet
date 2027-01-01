@@ -8,10 +8,8 @@
     "vadThreshold": 0.45,
     "prefixPaddingMs": 1000,
     "silenceDurationMs": 250,
-    "gatewayExtensions": true,
-    "speechStartMs": 64,
     "transcriptionLanguage": "ja",
-    "transcriptionModel": "whisper-1"
+    "transcriptionModel": ""
   },
   "Client_Internal_Param": {
     "aecAutoTune": true,

@@ -29,7 +29,7 @@ public sealed partial class InterpreterView
     {
         TextButton(testRealtime,"接続・翻訳試験");TextButton(testJa,"日本語を試聴");TextButton(testEn,"英語を試聴");
         var body=Stack(new TextBlock{Text="設定",FontSize=24,FontWeight=FontWeight.SemiBold},Label("通訳を停止して設定・試験を行ってください．変更は保存し，次回接続から適用します．"),
-            Section("リアルタイム通信","接続と翻訳の確認",LabeledField("URL（WSS）",url),LabeledField("モデル名",model),LabeledField("APIキー",key),extensions,testRealtime,ResultBox(realtimeResult)),
+            Section("リアルタイム通信","接続と翻訳の確認",LabeledField("URL（WSS）",url),LabeledField("モデル名",model),LabeledField("APIキー",key),LabeledField("文字起こしモデル",sttModel),testRealtime,ResultBox(realtimeResult)),
             Section("日本語音声合成","日本語の音声合成・再生",ja.Layout(),testJa,ResultBox(jaResult)),
             Section("英語音声合成","英語の音声合成・再生",en.Layout(),testEn,ResultBox(enResult)),
             Section("通訳・表示","翻訳先の言語レベルを手動で設定します．意味・数字・名前は維持するよう指示します．",LabeledField("日本語の言語レベル",jaLevel),LabeledField("英語の言語レベル",enLevel),flip),
@@ -54,7 +54,7 @@ public sealed partial class InterpreterView
     RealtimeSettings BuildConfig(bool hold)
     {
         var c=(imported??new RealtimeSettings()).WithAudioMode(RealtimeAudioMode.HalfDuplex);
-        c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.GatewayExtensions=extensions.IsChecked==true;c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions=TranslationProtocol.InstructionsFor(jaLevel.SelectedIndex,enLevel.SelectedIndex);c.Endpoint();return c;
+        c.Url=url.Text?.Trim()??"";c.Model=model.Text?.Trim()??"";c.ApiKey=key.Text??"";c.Voice="";c.TranscriptionModel=sttModel.Text?.Trim()??"";c.SkipTlsVerification=skipRealtimeTls.IsChecked==true;c.TranscriptionLanguage="";c.SilenceDurationMs=(int)vadSilence.Value;c.VadThreshold=(float)vadSensitivity.Value;c.TextOnlyOutput=true;c.HoldMicrophoneForTextResponse=hold;c.AecLogEvents=false;c.AecRecordWav=false;c.Instructions=TranslationProtocol.InstructionsFor(jaLevel.SelectedIndex,enLevel.SelectedIndex);c.Endpoint();return c;
     }
     void LoadLocalOptions()
     {
@@ -67,7 +67,7 @@ public sealed partial class InterpreterView
             SaveJson("voiceengine-import.json",c);SaveJson("interpreter-tts.json",pair);SaveJson("interpreter-options.json",new LocalOptions{Native=native.IsChecked==true,Flip=flip.IsChecked==true,SkipHttpTls=skipHttpTls.IsChecked==true,NormalizeVolume=normalizeVolume.IsChecked==true,CapturePlayback=capturePlayback.IsChecked==true,VadSilenceMs=(int)vadSilence.Value,VadThreshold=vadSensitivity.Value,JapaneseLevel=TranslationProtocol.NormalizeLevel(jaLevel.SelectedIndex),EnglishLevel=TranslationProtocol.NormalizeLevel(enLevel.SelectedIndex)});imported=c;saved.Text="端末の非公開領域に保存しました．APIキーも保存されます．";}
         catch(Exception ex){saved.Text="保存失敗："+Explain(ex);}
     }
-    void DiagnosticButtons(){bool idle=!transitioning&&engine==null&&!testing;testJa.IsEnabled=testEn.IsEnabled=testRealtime.IsEnabled=saveSettings.IsEnabled=idle;cancelTest.IsEnabled=testing;cancelTest.IsVisible=testing;saveSettings.IsVisible=!testing;url.IsEnabled=model.IsEnabled=key.IsEnabled=extensions.IsEnabled=flip.IsEnabled=idle;ja.SetEditable(idle);en.SetEditable(idle);skipRealtimeTls.IsEnabled=skipHttpTls.IsEnabled=native.IsEnabled=capturePlayback.IsEnabled=normalizeVolume.IsEnabled=vadSilence.IsEnabled=vadSensitivity.IsEnabled=jaLevel.IsEnabled=enLevel.IsEnabled=idle;}
+    void DiagnosticButtons(){bool idle=!transitioning&&engine==null&&!testing;testJa.IsEnabled=testEn.IsEnabled=testRealtime.IsEnabled=saveSettings.IsEnabled=idle;cancelTest.IsEnabled=testing;cancelTest.IsVisible=testing;saveSettings.IsVisible=!testing;url.IsEnabled=model.IsEnabled=key.IsEnabled=sttModel.IsEnabled=flip.IsEnabled=idle;ja.SetEditable(idle);en.SetEditable(idle);skipRealtimeTls.IsEnabled=skipHttpTls.IsEnabled=native.IsEnabled=capturePlayback.IsEnabled=normalizeVolume.IsEnabled=vadSilence.IsEnabled=vadSensitivity.IsEnabled=jaLevel.IsEnabled=enLevel.IsEnabled=idle;}
     async Task RunDiagnostic(string name,Func<CancellationToken,Task<string>> run)
     {
         if(testing||transitioning||engine!=null)return;
