@@ -1,11 +1,11 @@
-# VoiceEngine-DotNet v0.4.0 — development candidate
+# VoiceEngine-DotNet v0.4.1
 
-Breaking C# API naming migration. No intentional changes to DSP, audio algorithms, transport events, JSON settings or audio profile storage. All consumers must be recompiled against the new namespaces and type names.
+- Standard GA Realtime WebSocket session and interruption handling; `gatewayExtensions` is no longer required.
+- Select the transcription model explicitly, or omit it to use the Gateway profile default (OpenAI-Compat-Gateway v1.6.0).
+- Preserve existing language settings, AEC and near-end VAD; improve playback cancellation and conversation history truncation.
+- Legacy configuration migration retains compatible settings and drops obsolete extension fields. Review `voice`, `transcriptionModel` and UTF-8 `instructions` before connecting.
+- NuGet and UPM IDs, Android application IDs and the v0.4.0 namespace layout are retained. Android version codes are increased.
 
-- `VoiceEngine.Core.Audio` and `VoiceEngine.Core.Realtime` replace the old MotionAI namespaces.
-- Unity and StereoKit adapter namespaces are `VoiceEngine.Unity` and `VoiceEngine.StereoKit`.
-- UChat types become Realtime types; test project `RealtimeSmoke` replaces `UChatSmoke`.
-- Maintain NuGet/UPM package IDs, Unity assembly name, Android application IDs, existing app settings and signing requirements.
-- Android version codes increase; display versions are aligned to 0.4.0.
+Unity UPM: `https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1`
 
-See [API migration](docs/API-MIGRATION-v040.md). Validate all desktop/Android builds, distribution packages, Unity Editor and device operation before release.
+NuGet packages are GitHub release assets. Android APKs are development-signed; check signing compatibility before installing over an existing application. Unity and Android hardware behavior requires separate device testing. Full OpenAI Realtime API compatibility is not claimed.

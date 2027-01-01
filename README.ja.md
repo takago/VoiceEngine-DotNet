@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-[English](README.md) · [v0.4.0 ダウンロード](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.4.0) · [MIT License](LICENSE)
+[English](README.md) · [v0.4.1 ダウンロード](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.4.1) · [MIT License](LICENSE)
 
 **リアルタイムAI音声対話をC#アプリケーションに組み込むための音声ライブラリと，それを利用した実用アプリ群（VE Apps）です．** 音声入出力，エコー除去，発話検出，Realtime APIとの通信を共通化し，.NET，Unity，StereoKit，Android，デスクトップで利用できます．
 
@@ -23,10 +23,10 @@ VoiceEngineはクライアント側の音声処理・通信を担当します．
 | アプリ | 用途 | 入手・利用 |
 | --- | --- | --- |
 | VE App. Tester | PCでの音声対話・音声処理実験・調整 | `make run`（下記） |
-| VE App. Chat | Android音声対話・Markdown表示 | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-Chat-v0.4.0.apk) |
-| VE App. BasicChat | Androidの最小構成の音声対話サンプル | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-BasicChat-v0.4.0.apk) |
-| VE App. KonnyakuTalk | スマートフォン1台での日英双方向通訳 | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-KonnyakuTalk-v0.4.0.apk) · [ガイド](docs/KONNYAKUTALK.ja.md) |
-| VE App. LanguageTrainer | AIによる会話練習・ヒント・評価・リスニング | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-LanguageTrainer-v0.4.0.apk) · [ガイド](docs/LANGUAGE_TRAINER.ja.md) |
+| VE App. Chat | Android音声対話・Markdown表示 | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-Chat-v0.4.1.apk) |
+| VE App. BasicChat | Androidの最小構成の音声対話サンプル | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-BasicChat-v0.4.1.apk) |
+| VE App. KonnyakuTalk | スマートフォン1台での日英双方向通訳 | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-KonnyakuTalk-v0.4.1.apk) · [ガイド](docs/KONNYAKUTALK.ja.md) |
+| VE App. LanguageTrainer | AIによる会話練習・ヒント・評価・リスニング | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-LanguageTrainer-v0.4.1.apk) · [ガイド](docs/LANGUAGE_TRAINER.ja.md) |
 
 ### Android：ビルドせずにアプリを使う
 
@@ -34,7 +34,7 @@ VoiceEngineはクライアント側の音声処理・通信を担当します．
 
 ```bash
 adb devices
-adb install -r VoiceEngine-Chat-v0.4.0.apk
+adb install -r VoiceEngine-Chat-v0.4.1.apk
 ```
 
 アプリの接続設定にRealtimeのWSS URL，モデル，APIキーを入力します．KonnyakuTalkとLanguageTrainerでは別途TTS接続設定も必要です．設定画面と各ガイドを参照してください．接続先はAndroid端末自身から到達できる必要があります．初回は半二重で動作確認することを推奨します．署名が異なる既存APKからの更新ではインストールが失敗する場合があります．設定を保全してから対応してください．
@@ -45,7 +45,7 @@ Debian/Ubuntu系のLinuxでは，次のコマンドでTesterを起動できま�
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.4.0 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.4.1 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -72,8 +72,8 @@ NuGetはGitHub Releasesで配布しています（NuGet.orgではありません
 mkdir VoiceDemo && cd VoiceDemo
 dotnet new console -f net10.0
 mkdir packages
-gh release download v0.4.0 -R takago/VoiceEngine-DotNet --pattern '*.nupkg' --dir packages
-dotnet add package VoiceEngine.Core --version 0.4.0 --no-restore
+gh release download v0.4.1 -R takago/VoiceEngine-DotNet --pattern '*.nupkg' --dir packages
+dotnet add package VoiceEngine.Core --version 0.4.1 --no-restore
 dotnet restore --source "$PWD/packages" --source https://api.nuget.org/v3/index.json
 ```
 
@@ -120,7 +120,7 @@ await chat.ConnectAsync();
 Unity 6のPackage Managerで **Add package from git URL** を選び，次のURLを指定します．
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.0
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1
 ```
 
 `VoiceEngine.Unity.UnityRealtimeAudio` と `VoiceEngine.Core.Realtime.RealtimeEngine` を利用します．専用のAudioSourceを用意し，メインスレッドでアダプターを開始してUpdateから `Tick()` を呼びます．[最小MonoBehaviourと設定手順](docs/QUICKSTART.ja.md#unity)．

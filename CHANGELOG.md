@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.1
+
+- Use standard GA Realtime WebSocket session and interruption events without Gateway-specific flags.
+- Support explicit transcription model selection and preserve language/prompt settings. Empty model and voice values use compatible server defaults.
+- Preserve legacy settings migration, client-side AEC and near-end VAD. Improve playback cancellation and conversation truncation.
+- Update Tester settings, regression tests and migration documentation.
+
 ## v0.4.0 (development candidate)
 
 - Breaking source/binary API change: move audio types to `VoiceEngine.Core.Audio`, realtime types to `VoiceEngine.Core.Realtime`, and device adapters to `VoiceEngine.Unity` / `VoiceEngine.StereoKit`. Rename UChat types to Realtime.

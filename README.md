@@ -1,6 +1,6 @@
 # VoiceEngine-DotNet
 
-[日本語](README.ja.md) · [Download v0.4.0](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.4.0) · [MIT License](LICENSE)
+[日本語](README.ja.md) · [Download v0.4.1](https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.4.1) · [MIT License](LICENSE)
 
 **A C# library for integrating realtime AI voice conversations, with standalone applications built on it (VE Apps).** Share audio processing, echo cancellation, speech detection and Realtime API transport across .NET, Unity, StereoKit, Android and desktop applications.
 
@@ -23,10 +23,10 @@ Use the standard GA WebSocket session format. Set `transcriptionModel` to the pu
 | Application | Purpose | Download / run |
 | --- | --- | --- |
 | VE App. Tester | Desktop voice conversation, audio experiments and calibration | `make run` (below) |
-| VE App. Chat | Android voice conversation with Markdown | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-Chat-v0.4.0.apk) |
-| VE App. BasicChat | Minimal Android voice chat example | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-BasicChat-v0.4.0.apk) |
-| VE App. KonnyakuTalk | Bidirectional Japanese/English interpretation on one phone | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-KonnyakuTalk-v0.4.0.apk) · [Guide (Japanese)](docs/KONNYAKUTALK.ja.md) |
-| VE App. LanguageTrainer | AI conversation practice, hints, assessment and listening | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.0/VoiceEngine-LanguageTrainer-v0.4.0.apk) · [Guide (Japanese)](docs/LANGUAGE_TRAINER.ja.md) |
+| VE App. Chat | Android voice conversation with Markdown | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-Chat-v0.4.1.apk) |
+| VE App. BasicChat | Minimal Android voice chat example | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-BasicChat-v0.4.1.apk) |
+| VE App. KonnyakuTalk | Bidirectional Japanese/English interpretation on one phone | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-KonnyakuTalk-v0.4.1.apk) · [Guide (Japanese)](docs/KONNYAKUTALK.ja.md) |
+| VE App. LanguageTrainer | AI conversation practice, hints, assessment and listening | [APK](https://github.com/takago/VoiceEngine-DotNet/releases/download/v0.4.1/VoiceEngine-LanguageTrainer-v0.4.1.apk) · [Guide (Japanese)](docs/LANGUAGE_TRAINER.ja.md) |
 
 ### Android: install without building
 
@@ -34,7 +34,7 @@ Download the desired development-signed APK above. Follow the device's installat
 
 ```bash
 adb devices
-adb install -r VoiceEngine-Chat-v0.4.0.apk
+adb install -r VoiceEngine-Chat-v0.4.1.apk
 ```
 
 Open the app's settings and enter your Realtime WSS URL, model and API key. KonnyakuTalk and LanguageTrainer also need separate TTS settings; see the settings UI and app-specific guides. Services must be reachable from the Android device itself. Start with half duplex. Updates may fail if an installed APK uses a different signing key; preserve private settings before resolving a signature mismatch.
@@ -45,7 +45,7 @@ On Debian/Ubuntu-based Linux:
 
 ```bash
 sudo apt install git make python3 curl libportaudio2
-git clone --branch v0.4.0 https://github.com/takago/VoiceEngine-DotNet.git
+git clone --branch v0.4.1 https://github.com/takago/VoiceEngine-DotNet.git
 cd VoiceEngine-DotNet
 make setup
 make run
@@ -72,8 +72,8 @@ Packages are distributed through GitHub Releases, not NuGet.org. With the .NET 1
 mkdir VoiceDemo && cd VoiceDemo
 dotnet new console -f net10.0
 mkdir packages
-gh release download v0.4.0 -R takago/VoiceEngine-DotNet --pattern '*.nupkg' --dir packages
-dotnet add package VoiceEngine.Core --version 0.4.0 --no-restore
+gh release download v0.4.1 -R takago/VoiceEngine-DotNet --pattern '*.nupkg' --dir packages
+dotnet add package VoiceEngine.Core --version 0.4.1 --no-restore
 dotnet restore --source "$PWD/packages" --source https://api.nuget.org/v3/index.json
 ```
 
@@ -120,7 +120,7 @@ This is a lifecycle excerpt, not a standalone voice chat application. The host m
 In Unity 6 Package Manager, choose **Add package from git URL**:
 
 ```text
-https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.0
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1
 ```
 
 Use `VoiceEngine.Unity.UnityRealtimeAudio` with `VoiceEngine.Core.Realtime.RealtimeEngine`. Reserve an AudioSource for the adapter, start it on the main thread and call `Tick()` from Update. See the [minimal MonoBehaviour and settings](docs/QUICKSTART.md#unity).
