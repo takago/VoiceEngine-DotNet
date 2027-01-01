@@ -25,7 +25,6 @@ public sealed partial class ChatView
         var settingsPanel=new StackPanel{Spacing=8,Margin=new Thickness(4)};
         settingsPanel.Children.Add(Label("接続設定",18,AccentInk));
         foreach(var pair in new (string,Control)[]{("Realtime URL",url),("モデル",model),("APIキー",apiKey),("音声",voice),("システムプロンプト",instructions),("音声モード",mode)}){settingsPanel.Children.Add(Label(pair.Item1));settingsPanel.Children.Add(pair.Item2);}
-        settingsPanel.Children.Add(extensions);
         settingsPanel.Children.Add(Label("表示・外部メディア設定",18,AccentInk));
         BuildThemeSettings(settingsPanel);
         BuildMessageSoundSettings(settingsPanel);

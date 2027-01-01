@@ -95,3 +95,11 @@ for p in files('*.cs'):
     need(not re.search(r'\bMotionAI\.(?:DotNet|StereoKit)\b|\bnamespace\s+MotionAI\b|\busing\s+MotionAI\s*;',p.read_text()),str(p)+' contains a legacy namespace')
     need(not re.search(r'\b(?:UChatEngine|UChatSettings|UChatSettingsConverter|UChatAudioProcessor|UChatAudioMode|UChatTool|UChatResponseSnapshot|UnityUChatAudio|StereoKitUChatAudio)\b',p.read_text(),re.IGNORECASE),str(p)+' contains a legacy type name')
 print('VoiceEngine namespace migration: PASS')
+
+# Legacy Gateway extension controls must not survive in the client UI.
+# The no-op compatibility properties in the public core API are intentional.
+for p in files('*.cs'):
+    if p.relative_to(root).parts[0] not in {'apps','shared','adapters'}:
+        continue
+    need(not re.search(r'\b(?:GatewayExtensions|speech_start_ms)\b|\.Children\.Add\s*\(\s*extensions\s*\)',p.read_text()),str(p)+' references retired Gateway extension controls or wire parameters')
+print('Standard Realtime client UI: PASS')
