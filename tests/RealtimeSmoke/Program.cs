@@ -55,6 +55,31 @@ using(var truncChat=new RealtimeEngine(s,(_,_,_,_)=>Task.FromResult<WebSocket>(t
     Need(cut.GetProperty("item_id").GetString()=="audio-item"&&cut.GetProperty("audio_end_ms").GetInt32()==0&&truncChat.Audio.Count==0,"truncate unplayed completed response");
 }
 
+// Manual cancellation must precede truncation, including fully delivered but unfinished audio.
+var cancelSocket=new FakeSocket();
+using(var cancelChat=new RealtimeEngine(s,(_,_,_,_)=>Task.FromResult<WebSocket>(cancelSocket))){
+    var opening=cancelChat.ConnectAsync();await cancelSocket.Expect("session.update");cancelSocket.Push("""{"type":"session.updated"}""");await opening.WaitAsync(TimeSpan.FromSeconds(5));
+    cancelSocket.Push("""{"type":"response.created","response":{"id":"r-manual"}}""");
+    cancelSocket.Push("""{"type":"response.output_audio.delta","response_id":"r-manual","item_id":"audio-manual","content_index":0,"delta":"AAAAQA=="}""");
+    Need(SpinWait.SpinUntil(()=>cancelChat.Audio.Count==2,TimeSpan.FromSeconds(5)),"received active audio");
+    var pcm=new float[2];Need(cancelChat.Audio.Read(pcm)==2,"read audio");cancelChat.MarkAudioDelivered(2,0);await Task.Delay(25);
+    cancelChat.Interrupt();await cancelSocket.Expect("response.cancel");
+    var cut=await cancelSocket.ReadEvent("conversation.item.truncate");Need(cut.GetProperty("item_id").GetString()=="audio-manual","unfinished audio not truncated");
+    await cancelSocket.Expect("input_audio_buffer.clear");
+}
+// An older STT completion must not clear a newer utterance's input guard.
+var staleSocket=new FakeSocket();
+using(var staleChat=new RealtimeEngine(s,(_,_,_,_)=>Task.FromResult<WebSocket>(staleSocket))){
+    var opening=staleChat.ConnectAsync();await staleSocket.Expect("session.update");staleSocket.Push("""{"type":"session.updated"}""");await opening.WaitAsync(TimeSpan.FromSeconds(5));
+    staleSocket.Push("""{"type":"input_audio_buffer.speech_started","item_id":"old"}""");
+    staleSocket.Push("""{"type":"input_audio_buffer.speech_started","item_id":"new"}""");
+    staleSocket.Push("""{"type":"conversation.item.input_audio_transcription.completed","item_id":"old","transcript":"obsolete"}""");
+    staleSocket.Push("""{"type":"conversation.item.input_audio_transcription.completed","item_id":"new","transcript":"latest"}""");
+    Need(SpinWait.SpinUntil(()=>staleChat.UserText=="latest",TimeSpan.FromSeconds(5)),"latest recognition lost");
+    staleSocket.Push("""{"type":"conversation.item.input_audio_transcription.failed","item_id":"old"}""");
+    await Task.Delay(25);Need(staleChat.InputPending,"old recognition cleared current guard");
+}
+
 // Grouping must not change the Realtime session.update payload.
 foreach(bool legacy in new[]{true,false})
 {
@@ -223,7 +248,7 @@ using(var interpreter=new RealtimeEngine(interpreterSettings,(_,_,_,_)=>Task.Fro
     var opening=interpreter.ConnectAsync();var session=(await interpreterSocket.ReadEvent("session.update")).GetProperty("session");
     Need(session.GetProperty("output_modalities")[0].GetString()=="text","text session modality");
     Need(!session.GetProperty("audio").TryGetProperty("output",out _),"text session must not configure audio output");
-    Need(session.GetProperty("audio").GetProperty("input").GetProperty("transcription").GetProperty("language").GetString()=="","STT auto language");
+    Need(session.GetProperty("audio").GetProperty("input").GetProperty("transcription").GetProperty("language").ValueKind==JsonValueKind.Null,"STT auto language");
     Need(session.GetProperty("tool_choice").GetString()=="none","text interpreter tools disabled");
     interpreterSocket.Push("{\"type\":\"session.updated\"}");await opening.WaitAsync(TimeSpan.FromSeconds(5));
     Need(interpreter.TrySendRawPcm(new byte[960]),"capture admitted while idle");await interpreterSocket.Expect("input_audio_buffer.append");

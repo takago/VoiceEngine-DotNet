@@ -51,7 +51,7 @@ internal sealed class PlaybackLedger
     public IEnumerable<(string Item,int Index,long Milliseconds)> Interrupt(double now)
     {
         Advance(now);
-        foreach(var p in parts.Values)if(p.Heard<p.Received)yield return (p.Item,p.Index,p.Heard/24);
+        foreach(var p in parts.Values)if(p.Heard<p.Received||!p.Complete)yield return (p.Item,p.Index,p.Heard/24);
     }
     public void Reset(){parts.Clear();pending.Clear();scheduled.Clear();until=0;}
 }

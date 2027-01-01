@@ -27,7 +27,7 @@ public sealed class RealtimeEngine : IDisposable
     string responseId="", status="Disconnected", assistant="", transcript="";
     bool busy,started,disposed,micMuted,awaitingResponse,toolRunning,inputActive,suppressNextResponse;
     bool inputResponsePending;
-    string transcriptionItem="";
+    string transcriptionItem="", conversationInputItem="";
     string? pendingTranscript;
     public bool HasPendingTranscription { get { lock(gate) return pendingTranscript!=null; } }
     // Exactly one committed utterance; microphone remains held until the caller releases it.
@@ -135,7 +135,7 @@ public sealed class RealtimeEngine : IDisposable
     void ClearPlayback(){Audio.Clear();playback.Reset();playbackLedger.Reset();Interlocked.Exchange(ref pendingRenderStart,0);}
     public void Interrupt()
     {
-        lock(gate){if(!Connected)return;CancelLocal();DropMic();QueueEvent(new {type="input_audio_buffer.clear"});if(responseId.Length!=0&&busy)QueueEvent(new {type="response.cancel",response_id=responseId});else if(awaitingResponse){suppressNextResponse=true;QueueEvent(new {type="response.cancel"});}status="Interrupted";}
+        lock(gate){if(!Connected)return;DropMic();if(responseId.Length!=0&&busy)QueueEvent(new {type="response.cancel",response_id=responseId});else if(awaitingResponse){suppressNextResponse=true;QueueEvent(new {type="response.cancel"});}CancelLocal();QueueEvent(new {type="input_audio_buffer.clear"});status="Interrupted";}
     }
     void CancelLocal(){AudioProcessing.LogEvent("local playback cancelled");observation.Boundary();if(responseId.Length!=0)ignored.Add(responseId);foreach(var part in playbackLedger.Interrupt(clock.Elapsed.TotalSeconds))QueueEvent(new {type="conversation.item.truncate",item_id=part.Item,content_index=part.Index,audio_end_ms=part.Milliseconds});ClearPlayback();turn++;rounds=0;toolCancellation?.Cancel();}
     async Task Run(Uri uri,string extra)
@@ -208,10 +208,11 @@ public sealed class RealtimeEngine : IDisposable
                 }
                 if(type=="response.created")throw new RealtimeFault("Automatic response in transcription-only session");
             }
-            if(type=="input_audio_buffer.speech_started"){AudioProcessing.LogEvent("Realtime speech_started");if(!settings.HalfDuplex){CancelLocal();assistant="";}else observation.Boundary();responseAudio=!settings.TextOnlyOutput;inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
-            if(type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){AudioProcessing.LogEvent(type=="input_audio_buffer.speech_stopped"?"Realtime speech_stopped":"Realtime input committed");inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
-            if(type=="input_audio_buffer.cleared"||type=="conversation.item.input_audio_transcription.failed"){inputActive=inputResponsePending=false;return;}
-            if(type=="conversation.item.input_audio_transcription.completed"){AudioProcessing.LogEvent("Realtime transcription completed");inputActive=false;string t=Text(e,"transcript");if(t.Trim().Length>0){transcript=t;rounds=0;}else inputResponsePending=false;return;}
+            if(type=="input_audio_buffer.speech_started"){conversationInputItem=Text(e,"item_id");AudioProcessing.LogEvent("Realtime speech_started");if(!settings.HalfDuplex){if(touchResponse.Length>0&&busy)QueueEvent(new {type="response.cancel",response_id=touchResponse});else if(touchRequest.Length>0){touchRequest="";awaitingResponse=false;}CancelLocal();assistant="";}else observation.Boundary();responseAudio=!settings.TextOnlyOutput;inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
+            if(type=="input_audio_buffer.speech_stopped"||type=="input_audio_buffer.committed"){string item=Text(e,"item_id");if(inputActive&&item.Length>0&&conversationInputItem.Length>0&&item!=conversationInputItem)return;if(item.Length>0)conversationInputItem=item;AudioProcessing.LogEvent(type=="input_audio_buffer.speech_stopped"?"Realtime speech_stopped":"Realtime input committed");inputResponsePending=true;inputActive=true;inputDeadline=clock.Elapsed.TotalSeconds+settings.ResponseTimeoutSeconds;return;}
+            if(type=="input_audio_buffer.cleared"){conversationInputItem="";inputActive=inputResponsePending=false;return;}
+            if(type=="conversation.item.input_audio_transcription.failed"){string item=Text(e,"item_id");if(item.Length>0&&conversationInputItem.Length>0&&item!=conversationInputItem)return;inputActive=inputResponsePending=false;return;}
+            if(type=="conversation.item.input_audio_transcription.completed"){string item=Text(e,"item_id");if(item.Length>0&&conversationInputItem.Length>0&&item!=conversationInputItem)return;AudioProcessing.LogEvent("Realtime transcription completed");inputActive=false;string t=Text(e,"transcript");if(t.Trim().Length>0){transcript=t;rounds=0;}else inputResponsePending=false;return;}
             if(type=="response.created"&&e.TryGetProperty("response",out var created)){
                 string incomingId=Text(created,"id"), marker=created.TryGetProperty("metadata",out var meta)&&meta.ValueKind==JsonValueKind.Object?Text(meta,"motionai_touch"):"";
                 // Gateways that omit response metadata use the existing single-response ordering.
